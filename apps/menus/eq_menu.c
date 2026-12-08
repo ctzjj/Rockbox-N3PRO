@@ -39,6 +39,8 @@
 #include "misc.h"
 #include "sound.h"
 #include "dsp_proc_settings.h"
+#include "dsp_core.h"
+#include "dsp_misc.h"
 #include "tree.h"
 #include "screen_access.h"
 #include "keyboard.h"
@@ -178,6 +180,17 @@ static const struct int_setting cutoff_int_setting = {
     .max = EQ_CUTOFF_MAX,
     .formatter = NULL,
     .get_talk_id = NULL,
+};
+
+/* the native parametric editor's pre-amp slider: the stock pre-cut */
+static const struct int_setting precut_int_setting = {
+    .option_callback = NULL,
+    .unit = UNIT_DB,
+    .step = 1,
+    .min = 0,
+    .max = 240,
+    .formatter = eq_precut_format,
+    .get_talk_id = get_dec_talkid,
 };
 
 static const struct choice_setting type_choice_setting = {
@@ -865,5 +878,33 @@ const struct int_setting *eq_get_q_setting(void)
 const struct int_setting *eq_get_cutoff_setting(void)
 {
     return &cutoff_int_setting;
+}
+
+const struct int_setting *eq_get_precut_setting(void)
+{
+    return &precut_int_setting;
+}
+
+void eq_apply_precut(void)
+{
+    dsp_set_eq_precut(global_settings.eq_precut);
+}
+
+void eq_reset_to_defaults(void)
+{
+    eq_reset_defaults();
+}
+
+/* the rate the stock coefficients are computed for (update_band_filter
+ * takes the DSP output frequency): the native editor draws its curve
+ * for the very same rate */
+int eq_dsp_output_rate(void)
+{
+    return (int)dsp_get_output_frequency(dsp_get_config(CODEC_IDX_AUDIO));
+}
+
+int eq_save_preset_ex(void)
+{
+    return eq_save_preset();     /* stock: asks for a name, writes the preset */
 }
 #endif

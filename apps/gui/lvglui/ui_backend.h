@@ -137,6 +137,7 @@ struct be_statusbar
 {
     bool have_time;
     int  hour, min;        /* 0..23, 0..59 */
+    int  year, mon, mday, wday;   /* tm_year+1900, 0..11, 1..31, 0=Sunday */
     bool timeformat_12h;   /* global_settings.timeformat == 1 */
     int  batt;             /* battery_level() */
     bool batt_graphic;     /* global_settings.battery_display == 0 */
@@ -303,6 +304,7 @@ void be_resume_playback(void);
 void be_bt_disconnect(void);
 void be_netfm_name(char *out, size_t sz);
 void be_sound_menu(void);
+void be_playback_menu(void);                /* playback_settings */
 void be_display_menu(void);
 int be_root_items(const char **keys, const char **labels,
                   unsigned char *enabled, int max);

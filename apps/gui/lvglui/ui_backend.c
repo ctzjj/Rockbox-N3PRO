@@ -1122,6 +1122,10 @@ void be_statusbar_snapshot(struct be_statusbar *out)
         out->have_time = true;
         out->hour = tm->tm_hour;
         out->min = tm->tm_min;
+        out->year = tm->tm_year + 1900;
+        out->mon = tm->tm_mon;
+        out->mday = tm->tm_mday;
+        out->wday = tm->tm_wday;
     }
     out->timeformat_12h = (global_settings.timeformat == 1);
     out->batt = battery_level();
@@ -1816,6 +1820,11 @@ void be_media_step(int dir)
 void be_sound_menu(void)
 {
     do_settings_menu(&sound_settings);
+}
+
+void be_playback_menu(void)
+{
+    do_settings_menu(&playback_settings);
 }
 
 void be_display_menu(void)

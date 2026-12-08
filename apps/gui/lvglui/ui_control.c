@@ -98,10 +98,16 @@ static void ctl_media_refresh(void)
         }
         else
         {
-            const char *ttl = be_audio_track_title();
-            lv_label_set_text(g_med_title,
-                              shell_cs(cbuf, sizeof cbuf,
-                                       (ttl && ttl[0]) ? ttl : str(LANG_NOW_PLAYING)));
+            /* the same name the player and the dock show: the title tag, or
+             * the file name when the file carries no tags (Rockbox leaves the
+             * title empty there, so an untagged song read "now playing" here
+             * and nowhere else) */
+            struct be_player_info pi;
+            be_player_info(&pi);
+            if (pi.active)
+                lv_label_set_text(g_med_title, pi.title);
+            else
+                lv_label_set_text(g_med_title, str(LANG_NOW_PLAYING));
         }
     }
     if (g_med_dsc)
@@ -375,18 +381,30 @@ static void ctl_long_job(void *p)
     fn();
 }
 
-static uint32_t g_btn_t[3];
+/* one press stamp per toggle key: WiFi, Bluetooth, tube, super linear.  The
+ * array used to hold three while four keys register - the fourth stamp
+ * landed on the next static (the media timer) and closing the panel then
+ * deleted a tick count as if it were a timer. */
+#define CTL_TOGGLES 4
+static uint32_t g_btn_t[CTL_TOGGLES];
 
 static void ctl_btn_pressed(lv_event_t *e)
 {
     int i = (int)(intptr_t)lv_event_get_user_data(e);
+
+    if (i < 0 || i >= CTL_TOGGLES)
+        return;
     g_btn_t[i] = lv_tick_get();
 }
 
 static void ctl_btn_released(lv_event_t *e)
 {
     int i = (int)(intptr_t)lv_event_get_user_data(e);
-    bool longp = lv_tick_elaps(g_btn_t[i]) >= 500;
+    bool longp;
+
+    if (i < 0 || i >= CTL_TOGGLES)
+        return;
+    longp = lv_tick_elaps(g_btn_t[i]) >= 500;
 
     if (longp)
     {

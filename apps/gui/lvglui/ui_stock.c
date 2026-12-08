@@ -963,114 +963,66 @@ int lvgui_calibrate_sample(struct touchscreen_calibration *cal,
     return ret;
 }
 
-/* ---- native graphical EQ (eq_menu_graphical stand-in) ------------------- */
-/* Layout follows the HiBy FIR EQ screen: response curve pinned to the top,
- * ten vertical band sliders in a horizontally scrolling row, and the
- * selected band's cutoff/Q steppers in a fixed bottom row. Colours come
- * from our own light theme. */
+/* ---- native parametric EQ (eq_menu_graphical stand-in) ----------------- */
+/* HiBy PEQ layout: the response curve on top, the pre-amp, a strip of band
+ * tabs that scrolls sideways (the dot under a tab marks a band that is
+ * switched on) and the parameter sliders of the band that was tapped last.
+ * Every change goes to the DSP at once and redraws the curve.
+ *
+ * The EQ is the stock biquad band set; every band is always on (Rockbox
+ * has no per-band switch).
+ * The side-edge "back" gesture stays on.  Its sliders and band strip run
+ * right up to the screen edges, so the input layer does not read a swipe
+ * as "back" while it was dragging a knob or scrolling the strip
+ * (lvgl_port_input.c); a swipe that starts on free ground, the header's
+ * back key and Home all leave the editor. */
+#define EQ_PLOT_X      36      /* curve area, log axis 20 Hz .. 22040 Hz */
+#define EQ_PLOT_W     316
+#define EQ_PLOT_Y      52      /* top of the plot: +range dB (EQ_RANGE)  */
+#define EQ_PLOT_H     120
+#define EQ_CURVE_N     81
+#define EQ_FMIN       20.0
+#define EQ_FMAX    22040.0
+#define EQ_ROW_Y       274     /* first parameter row (slider 31 px lower) */
+#define EQ_ROW_STEP    50
+
+enum { EQ_P_FREQ, EQ_P_Q, EQ_P_GAIN };
+
 static bool g_eq_done;
+static bool g_eq_abort;
+static bool g_eq_ask_reset;
+static bool g_eq_ask_save;
 static int g_eq_band;
+static int g_eq_tab_band = -1;        /* band whose tab was last centred */
 static lv_obj_t *g_eq_line;
-static lv_point_t g_eq_pts[81];
-static lv_obj_t *g_eq_sliders[EQ_NUM_BANDS];
-static lv_obj_t *g_eq_vals[EQ_NUM_BANDS];
-static lv_obj_t *g_eq_freq[EQ_NUM_BANDS];
-static lv_obj_t *g_eq_fc_val, *g_eq_q_val, *g_eq_type_val;
-static lv_obj_t *g_eq_pg_l, *g_eq_pg_r;
-static lv_obj_t *g_eq_row;
+static lv_obj_t *g_eq_mark;
+static lv_point_t g_eq_pts[EQ_CURVE_N];
+static double g_eq_sr = 44100.0;       /* the rate the DSP runs at now */
+static double g_eq_db[EQ_CURVE_N];     /* the response, not clamped */
+static lv_obj_t *g_eq_db_lbl[5];       /* the dB axis labels */
+static int g_eq_range;                 /* half of the axis, in dB */
+static lv_obj_t *g_eq_tab_row;
+static lv_obj_t *g_eq_tabs[EQ_NUM_BANDS];
+static lv_obj_t *g_eq_tab_lbl[EQ_NUM_BANDS];
+static lv_obj_t *g_eq_labels[3];
+static lv_obj_t *g_eq_sliders[3];
+static lv_obj_t *g_eq_pre_sl, *g_eq_pre_val;
+static lv_obj_t *g_eq_sw, *g_eq_type_val;
+static lv_obj_t *g_eq_sheet;
 
-/* horizontal pager for the band columns (drag also works) */
-static void eq_sel_refresh(void);
-
-/* prev/next band: select it and centre that column in the viewport */
-static void eq_scroll_cb(lv_event_t *e)
-{
-    long d = (long)(intptr_t)lv_event_get_user_data(e);
-    int nb = g_eq_band + (int)d;
-    if (nb < 0)
-        nb = 0;
-    if (nb > EQ_NUM_BANDS - 1)
-        nb = EQ_NUM_BANDS - 1;
-    if (nb == g_eq_band)
-        return;
-    g_eq_band = nb;
-    eq_sel_refresh();
-    if (g_eq_row)
-    {
-        /* minimal scroll: only move when the selected column is outside
-         * the viewport; never centre it unnecessarily */
-        lv_coord_t vw = lv_obj_get_width(g_eq_row);
-        if (vw <= 0 || vw > 360)
-            vw = 360;
-        lv_coord_t colx = 4 + nb * 68;      /* column left in content */
-        lv_coord_t sx = lv_obj_get_scroll_x(g_eq_row);
-        if (colx < sx)
-            sx = colx;
-        else if (colx + 68 > sx + vw)
-            sx = colx + 68 - vw;
-        if (sx < 0)
-            sx = 0;
-        lv_obj_scroll_to_x(g_eq_row, sx, LV_ANIM_ON);
-    }
-}
-
-static void eq_scrim_cb(lv_event_t *e)
-{
-    (void)e;
-    g_eq_done = true;
-}
-
-static const char *eq_fmt_freq(int hz, char *buf, size_t sz)
-{
-    if (hz >= 1000)
-        snprintf(buf, sz, "%.1fk", hz / 1000.0);
-    else
-        snprintf(buf, sz, "%d", hz);
-    return buf;
-}
-
-static const char *eq_type_name(int t);
-
-static const char *eq_type_name_short(int t)
-{
-    static char buf[12];
-    const char *full = eq_type_name(t);
-    int n = 0, i = 0;
-
-    while (full[i] && n < 2)                 /* first two UTF-8 chars */
-    {
-        int len = (full[i] & 0x80) == 0 ? 1 :
-                  (full[i] & 0xE0) == 0xC0 ? 2 :
-                  (full[i] & 0xF0) == 0xE0 ? 3 : 4;
-        for (int k = 0; k < len; k++)
-            buf[i + k] = full[i + k];
-        i += len;
-        n++;
-    }
-    buf[i] = '\0';
-    return buf;
-}
-
-static const char *eq_type_name(int t)
-{
-    /* stock wording follows the language file:
-     * 低架滤波器 / 带通滤波器 / 高架滤波器 */
-    return t == EQ_FILTER_LOW_SHELF  ? str(LANG_EQUALIZER_BAND_LOW_SHELF) :
-           t == EQ_FILTER_HIGH_SHELF ? str(LANG_EQUALIZER_BAND_HIGH_SHELF) :
-                                       str(LANG_EQUALIZER_BAND_PEAK);
-}
+static void eq_params_refresh(bool sliders);
 
 static double eq_band_db(const struct eq_band_setting *b, double f)
 {
-    double sr = 44100.0;
+    double sr = g_eq_sr;
     double w0 = 2.0 * M_PI * b->cutoff / sr;
     double A = pow(10.0, b->gain / 400.0);
-    double q = b->q / 10.0;
+    double q = b->q ? b->q / 10.0 : 0.1;     /* stock: "setting->q ?: 1" */
     double alpha, a0, a1, a2, b0, b1, b2, sq;
 
     if (b->type == EQ_FILTER_LOW_SHELF)
     {
-        alpha = sin(w0) * 0.7071;
+        alpha = sin(w0) / (2 * q);  /* the stock DSP uses Q here too */
         sq = sqrt(A);
         b0 = A * ((A + 1) - (A - 1) * cos(w0) + 2 * sq * alpha);
         b1 = 2 * A * ((A - 1) - (A + 1) * cos(w0));
@@ -1081,7 +1033,7 @@ static double eq_band_db(const struct eq_band_setting *b, double f)
     }
     else if (b->type == EQ_FILTER_HIGH_SHELF)   /* high shelf */
     {
-        alpha = sin(w0) * 0.7071;
+        alpha = sin(w0) / (2 * q);  /* the stock DSP uses Q here too */
         sq = sqrt(A);
         b0 = A * ((A + 1) + (A - 1) * cos(w0) + 2 * sq * alpha);
         b1 = -2 * A * ((A - 1) + (A + 1) * cos(w0));
@@ -1117,162 +1069,377 @@ static double eq_band_db(const struct eq_band_setting *b, double f)
     }
 }
 
+/* The whole equaliser's response: the pre-cut (a PGA gain in front of the
+ * filters, stored as a positive number of tenths of a dB) plus the bands */
+static double eq_db_at(double f)
+{
+    double db = -(double)global_settings.eq_precut / 10.0;
+
+    for (int i = 0; i < EQ_NUM_BANDS; i++)
+        db += eq_band_db(&global_settings.eq_band_settings[i], f);
+    return db;
+}
+
+/* the log axis of the curve and of the frequency slider is the same */
+static int eq_f_to_pos(int hz)
+{
+    return (int)(1000.0 * log(hz / EQ_FMIN) / log(EQ_FMAX / EQ_FMIN) + 0.5);
+}
+
+static int eq_pos_to_f(int pos)
+{
+    int hz = (int)(EQ_FMIN * pow(EQ_FMAX / EQ_FMIN, pos / 1000.0) + 0.5);
+
+    if (hz < EQ_CUTOFF_MIN)
+        hz = EQ_CUTOFF_MIN;
+    if (hz > EQ_CUTOFF_MAX)
+        hz = EQ_CUTOFF_MAX;
+    return hz;
+}
+
+static lv_coord_t eq_f_to_x(int hz)
+{
+    return EQ_PLOT_X + (lv_coord_t)(EQ_PLOT_W *
+                    log((double)hz / EQ_FMIN) / log(EQ_FMAX / EQ_FMIN) + 0.5);
+}
+
+/* Half of the dB axis.  It starts at the stock per-band gain range
+ * (EQ_GAIN_MAX is in tenths of a dB) and grows in half-steps when overlapping
+ * bands push the summed response beyond it, so the curve is never cut off. */
+#define EQ_RANGE_STEP (EQ_GAIN_MAX / 20)
+#define EQ_RANGE_MAX  ((EQ_NUM_BANDS + 1) * EQ_GAIN_MAX / 10)   /* + pre-cut */
+
+static void eq_axis_refresh(int range)
+{
+    char t[8];
+
+    if (range == g_eq_range)
+        return;
+    g_eq_range = range;
+    for (int g = 0; g < 5; g++)
+    {
+        int v = range - g * (range / 2);          /* +range .. 0 .. -range */
+
+        if (v > 0)
+            snprintf(t, sizeof t, "+%d", v);
+        else if (v < 0)
+            snprintf(t, sizeof t, "-%d", -v);
+        else
+            snprintf(t, sizeof t, "0");
+        lv_label_set_text(g_eq_db_lbl[g], t);
+    }
+}
+
+/* dB -> pixel row on the plot */
+static lv_coord_t eq_db_y(double db, int range)
+{
+    if (db > range)
+        db = range;
+    if (db < -range)
+        db = -range;
+    return EQ_PLOT_Y + EQ_PLOT_H / 2
+           - (lv_coord_t)(db * EQ_PLOT_H / (2.0 * range)
+                          + (db > 0 ? 0.5 : -0.5));
+}
+
 static void eq_curve_redraw(void)
 {
-    for (int p = 0; p < 81; p++)
+    /* the backend computes its coefficients for the DSP output rate
+     * (44.1k / 48k / 96k ...): draw the curve for that same rate */
+    int sr = eq_dsp_output_rate();
+    int range = 2 * EQ_RANGE_STEP;
+    double top = 0;
+
+    if (sr > 0)
+        g_eq_sr = sr;
+
+    for (int p = 0; p < EQ_CURVE_N; p++)
     {
-        double f = 20.0 * pow(22040.0 / 20.0, p / 80.0);
-        double db = 0;
-        for (int i = 0; i < EQ_NUM_BANDS; i++)
-            db += eq_band_db(&global_settings.eq_band_settings[i], f);
-        if (db > 12)
-            db = 12;
-        if (db < -12)
-            db = -12;
-        g_eq_pts[p].x = 36 + p * 4;
-        g_eq_pts[p].y = 144 - (int)(db * 8);
+        double f = EQ_FMIN * pow(EQ_FMAX / EQ_FMIN, (double)p / (EQ_CURVE_N - 1));
+        double a;
+
+        g_eq_db[p] = eq_db_at(f);
+        a = g_eq_db[p] < 0 ? -g_eq_db[p] : g_eq_db[p];
+        if (a > top)
+            top = a;
     }
-    lv_line_set_points(g_eq_line, g_eq_pts, 81);
+    while (range < top && range < EQ_RANGE_MAX)
+        range += EQ_RANGE_STEP;
+    eq_axis_refresh(range);
+
+    for (int p = 0; p < EQ_CURVE_N; p++)
+    {
+        g_eq_pts[p].x = EQ_PLOT_X + p * EQ_PLOT_W / (EQ_CURVE_N - 1);
+        g_eq_pts[p].y = eq_db_y(g_eq_db[p], range);
+    }
+    lv_line_set_points(g_eq_line, g_eq_pts, EQ_CURVE_N);
+
+    /* the selected band's own frequency on the curve */
+    {
+        int fc = global_settings.eq_band_settings[g_eq_band].cutoff;
+
+        lv_obj_set_pos(g_eq_mark, eq_f_to_x(fc) - 6,
+                       eq_db_y(eq_db_at(fc), range) - 6);
+    }
     lv_obj_invalidate(g_eq_line);
+    lv_obj_invalidate(g_eq_mark);
     lv_refr_now(NULL);          /* partial flushes don't always reach the panel */
 }
 
-static void eq_write_apply(void)
+static const char *eq_fmt_freq(int hz, char *buf, size_t sz)
 {
-    for (int i = 0; i < EQ_NUM_BANDS; i++)
-    {
-        global_settings.eq_band_settings[i].gain =
-            lv_slider_get_value(g_eq_sliders[i]);
-        be_eq_apply_band(i);               /* stock: per-band coef push */
-    }
-    settings_save();                       /* one save on 完成 */
+    if (hz >= 1000)
+        snprintf(buf, sz, "%d.%dkHz", hz / 1000, (hz % 1000) / 100);
+    else
+        snprintf(buf, sz, "%dHz", hz);
+    return buf;
 }
 
-static void eq_sel_refresh(void)
+static void eq_fmt_db(char *buf, size_t sz, int v)
 {
-    const struct int_setting *qs = be_eq_q_setting();
-    const struct int_setting *cs = be_eq_cutoff_setting();
-    char b[24];
-    int i = g_eq_band;
+    int a = v < 0 ? -v : v;
 
-    if (g_eq_fc_val)
-    {
-        eq_fmt_freq(global_settings.eq_band_settings[i].cutoff,
-                    b, sizeof b);
-        lv_label_set_text(g_eq_fc_val, b);
-    }
-    if (g_eq_q_val && qs->formatter)
-    {
-        qs->formatter(b, sizeof b, global_settings.eq_band_settings[i].q,
-                      "Q");
-        lv_label_set_text(g_eq_q_val, b);
-    }
-    if (g_eq_type_val)
-        lv_label_set_text(g_eq_type_val,
-                          eq_type_name_short(global_settings.eq_band_settings[i].type));
-    (void)cs;
+    snprintf(buf, sz, "%c%d.%d dB", v < 0 ? '-' : '+', a / 10, a % 10);
+}
+
+static const char *eq_type_name(int t)
+{
+    /* stock wording follows the language file:
+     * 低架滤波器 / 带通滤波器 / 高架滤波器 */
+    return t == EQ_FILTER_LOW_SHELF  ? (const char *)str(LANG_EQUALIZER_BAND_LOW_SHELF) :
+           t == EQ_FILTER_HIGH_SHELF ? (const char *)str(LANG_EQUALIZER_BAND_HIGH_SHELF) :
+                                       (const char *)str(LANG_EQUALIZER_BAND_PEAK);
+}
+
+/* ---- small controls ---------------------------------------------------- */
+
+/* pill switch: the state lives in USER_1, the knob is child 0 */
+static bool eq_switch_on(lv_obj_t *sw)
+{
+    return lv_obj_has_flag(sw, LV_OBJ_FLAG_USER_1);
+}
+
+static void eq_switch_paint(lv_obj_t *sw)
+{
+    bool on = eq_switch_on(sw);
+
+    lv_obj_set_style_bg_color(sw, on ? th->accent : th->fg_text, 0);
+    lv_obj_set_style_bg_opa(sw, on ? LV_OPA_COVER : LV_OPA_40, 0);
+    lv_obj_set_x(lv_obj_get_child(sw, 0), on ? 22 : 2);
+}
+
+static void eq_switch_set(lv_obj_t *sw, bool on)
+{
+    if (on)
+        lv_obj_add_flag(sw, LV_OBJ_FLAG_USER_1);
+    else
+        lv_obj_clear_flag(sw, LV_OBJ_FLAG_USER_1);
+    eq_switch_paint(sw);
+}
+
+static lv_obj_t *eq_switch_new(lv_obj_t *parent, int x, int y,
+                               lv_event_cb_t cb)
+{
+    lv_obj_t *sw = lv_obj_create(parent);
+    lv_obj_t *k;
+
+    lv_obj_set_size(sw, 44, 26);
+    lv_obj_set_pos(sw, x, y);
+    lv_obj_set_style_radius(sw, 13, 0);
+    lv_obj_set_style_border_width(sw, 0, 0);
+    lv_obj_set_style_pad_all(sw, 0, 0);
+    shell_style_shadow_off(sw);
+    lv_obj_clear_flag(sw, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_event_cb(sw, cb, LV_EVENT_CLICKED, NULL);
+
+    k = lv_obj_create(sw);
+    lv_obj_set_size(k, 22, 22);
+    lv_obj_set_pos(k, 2, 2);
+    lv_obj_set_style_radius(k, 11, 0);
+    lv_obj_set_style_bg_color(k, lv_color_white(), 0);
+    lv_obj_set_style_bg_opa(k, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(k, 0, 0);
+    lv_obj_set_style_pad_all(k, 0, 0);
+    shell_style_shadow_off(k);
+    lv_obj_clear_flag(k, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+    return sw;
+}
+
+/* Thin track under a much larger pill knob.  An LVGL 8 slider only takes a
+ * press on its knob, so the knob is what has to be easy to hit: 18x22 px
+ * plus a 14 px ring around it. */
+static lv_obj_t *eq_slider_new(lv_obj_t *parent, int x, int y, int w,
+                               int min, int max, lv_event_cb_t cb, void *ud)
+{
+    lv_obj_t *sl = lv_slider_create(parent);
+
+    lv_obj_set_size(sl, w, 8);
+    lv_obj_set_pos(sl, x, y);
+    lv_slider_set_range(sl, min, max);
+    lv_slider_set_value(sl, min, LV_ANIM_OFF);
+    lv_obj_set_style_bg_color(sl, th->fg_text, LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(sl, LV_OPA_30, LV_PART_MAIN);
+    lv_obj_set_style_radius(sl, 4, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(sl, th->accent, LV_PART_INDICATOR);
+    lv_obj_set_style_bg_opa(sl, LV_OPA_COVER, LV_PART_INDICATOR);
+    lv_obj_set_style_radius(sl, 4, LV_PART_INDICATOR);
+    lv_obj_set_style_bg_color(sl, th->accent, LV_PART_KNOB);
+    lv_obj_set_style_bg_opa(sl, LV_OPA_COVER, LV_PART_KNOB);
+    lv_obj_set_style_border_width(sl, 0, LV_PART_KNOB);
+    lv_obj_set_style_shadow_width(sl, 0, LV_PART_KNOB);
+    lv_obj_set_style_pad_all(sl, 0, LV_PART_KNOB);
+    lv_obj_set_style_pad_left(sl, 5, LV_PART_KNOB);
+    lv_obj_set_style_pad_right(sl, 5, LV_PART_KNOB);
+    lv_obj_set_style_pad_top(sl, 7, LV_PART_KNOB);
+    lv_obj_set_style_pad_bottom(sl, 7, LV_PART_KNOB);
+    lv_obj_set_style_radius(sl, 9, LV_PART_KNOB);
+    lv_obj_set_ext_click_area(sl, 14);
+    lv_obj_clear_flag(sl, LV_OBJ_FLAG_GESTURE_BUBBLE);
+    lv_obj_add_event_cb(sl, cb, LV_EVENT_VALUE_CHANGED, ud);
+    return sl;
+}
+
+static void eq_line_new(lv_obj_t *parent, int x, int y, int w, int h,
+                        lv_opa_t opa)
+{
+    lv_obj_t *ln = lv_obj_create(parent);
+
+    lv_obj_set_size(ln, w, h);
+    lv_obj_set_pos(ln, x, y);
+    lv_obj_set_style_bg_color(ln, th->fg_text, 0);
+    lv_obj_set_style_bg_opa(ln, opa, 0);
+    lv_obj_set_style_border_width(ln, 0, 0);
+    lv_obj_set_style_pad_all(ln, 0, 0);
+    shell_style_shadow_off(ln);
+    lv_obj_clear_flag(ln, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+}
+
+/* ---- the panel follows the selected band ------------------------------- */
+
+static void eq_params_refresh(bool sliders)
+{
+    struct eq_band_setting *b = &global_settings.eq_band_settings[g_eq_band];
+    char v[32], t[64];
+
     for (int j = 0; j < EQ_NUM_BANDS; j++)
     {
-        bool sel = (j == i);
-        lv_obj_set_style_bg_color(g_eq_sliders[j],
-                                  sel ? th->accent : th->accent_blue,
-                                  LV_PART_INDICATOR);
-        if (g_eq_freq[j])
-        {
-            lv_obj_set_style_text_color(g_eq_freq[j],
-                                        sel ? th->accent : th->fg_text, 0);
-            lv_obj_set_style_bg_opa(g_eq_freq[j],
-                                    sel ? LV_OPA_30 : LV_OPA_TRANSP, 0);
-        }
-        if (g_eq_vals[j])
-            lv_obj_set_style_text_color(g_eq_vals[j], th->fg_text, 0);
+        bool sel = (j == g_eq_band);
+
+        lv_obj_set_style_bg_opa(g_eq_tabs[j], sel ? LV_OPA_50 : LV_OPA_TRANSP, 0);
+        lv_obj_set_style_text_color(g_eq_tab_lbl[j],
+                                    sel ? th->fg_text : th->fg_dim, 0);
     }
-}
-
-static void eq_sel_refresh(void);
-
-static void eq_gain_cb(lv_event_t *e)
-{
-    lv_obj_t *sl = lv_event_get_target(e);
-    bool press = (lv_event_get_code(e) == LV_EVENT_PRESSED);
-
-    for (int i = 0; i < EQ_NUM_BANDS; i++)
+    /* keep the tapped tab in view (only when the band really changes) */
+    if (g_eq_tab_band != g_eq_band)
     {
-        if (g_eq_sliders[i] != sl)
-            continue;
-        if (g_eq_band != i)
-        {
-            g_eq_band = i;
-            eq_sel_refresh();
-        }
-        if (press)
-            break;
-        const struct int_setting *is = be_eq_gain_setting();
-        static char bufs[EQ_NUM_BANDS][32];
-        int v = lv_slider_get_value(sl);
-        /* live-write so the curve follows the drag in real time;
-         * stock graphical screen pushes the band's coefficients
-         * on every change */
-        global_settings.eq_band_settings[i].gain = v;
-        be_eq_apply_band(i);
-        if (is->formatter)
-            is->formatter(bufs[i], sizeof bufs[i], v, "dB");
-        else
-            snprintf(bufs[i], sizeof bufs[i], "%d", v);
-        lv_label_set_text(g_eq_vals[i], bufs[i]);
-        eq_curve_redraw();
-        break;
+        g_eq_tab_band = g_eq_band;
+        lv_obj_scroll_to_view(g_eq_tabs[g_eq_band], LV_ANIM_ON);
     }
-}
 
-static void eq_col_cb(lv_event_t *e)
-{
-    g_eq_band = (int)(long)lv_event_get_user_data(e);
-    eq_sel_refresh();
-}
-
-static void eq_fc_step_cb(lv_event_t *e)
-{
-    static const int fc_min = EQ_CUTOFF_MIN, fc_max = EQ_CUTOFF_MAX;
-    int dir = (intptr_t)lv_event_get_user_data(e) ? 100 : -100;
-    struct eq_band_setting *b = &global_settings.eq_band_settings[g_eq_band];
-    char buf[24];
-
-    b->cutoff += dir;
-    if (b->cutoff < fc_min)
-        b->cutoff = fc_min;
-    if (b->cutoff > fc_max)
-        b->cutoff = fc_max;
-    eq_fmt_freq(b->cutoff, buf, sizeof buf);
-    lv_label_set_text(g_eq_fc_val, buf);
-    eq_curve_redraw();
-    be_eq_apply_band(g_eq_band);           /* stock: band coef push only */
-}
-
-static void eq_q_step_cb(lv_event_t *e)
-{
-    int dir = (intptr_t)lv_event_get_user_data(e) ? EQ_Q_STEP : -EQ_Q_STEP;
-    struct eq_band_setting *b = &global_settings.eq_band_settings[g_eq_band];
-    const struct int_setting *qs = be_eq_q_setting();
-    char buf[24];
-
-    b->q += dir;
-    if (b->q < EQ_Q_MIN)
-        b->q = EQ_Q_MIN;
-    if (b->q > EQ_Q_MAX)
-        b->q = EQ_Q_MAX;
-    if (qs->formatter)
+    if (sliders)
     {
-        qs->formatter(buf, sizeof buf, b->q, "Q");
-        lv_label_set_text(g_eq_q_val, buf);
+        /* not while the user drags: the knob stays under the finger */
+        lv_slider_set_value(g_eq_sliders[EQ_P_FREQ], eq_f_to_pos(b->cutoff),
+                            LV_ANIM_OFF);
+        lv_slider_set_value(g_eq_sliders[EQ_P_Q], b->q, LV_ANIM_OFF);
+        lv_slider_set_value(g_eq_sliders[EQ_P_GAIN], b->gain, LV_ANIM_OFF);
     }
+    snprintf(t, sizeof t, "%s: %s", (const char *)str(LANG_ID3_FREQUENCY),
+             eq_fmt_freq(b->cutoff, v, sizeof v));
+    lv_label_set_text(g_eq_labels[EQ_P_FREQ], t);
+    snprintf(t, sizeof t, "%s: %d.%d",
+             (const char *)str(LANG_EQUALIZER_BAND_Q), b->q / 10, b->q % 10);
+    lv_label_set_text(g_eq_labels[EQ_P_Q], t);
+    eq_fmt_db(v, sizeof v, b->gain);
+    snprintf(t, sizeof t, "%s: %s", (const char *)str(LANG_GAIN), v);
+    lv_label_set_text(g_eq_labels[EQ_P_GAIN], t);
+    snprintf(t, sizeof t, "%s: %s", (const char *)str(LANG_N3_TYPE),
+             eq_type_name(b->type));
+    lv_label_set_text(g_eq_type_val, t);
     eq_curve_redraw();
-    be_eq_apply_band(g_eq_band);           /* stock: band coef push only */
 }
 
-/* Non-blocking bottom sheet drawn inside the EQ screen: the editor's own
- * pump loop handles its events (a nested pump would dead-lock). */
-static lv_obj_t *g_eq_sheet;
+/* the strip moved under the finger: the swipe was its scroll, not "back" */
+static void eq_strip_scroll_cb(lv_event_t *e)
+{
+    (void)e;
+    lvgui_note_control_drag();
+}
+
+static void eq_tab_cb(lv_event_t *e)
+{
+    int i = (int)(long)lv_event_get_user_data(e);
+
+    if (i < 0 || i >= EQ_NUM_BANDS || i == g_eq_band)
+        return;
+    g_eq_band = i;
+    eq_params_refresh(true);
+}
+
+static void eq_param_cb(lv_event_t *e)
+{
+    int which = (int)(long)lv_event_get_user_data(e);
+    struct eq_band_setting *b = &global_settings.eq_band_settings[g_eq_band];
+    int v = lv_slider_get_value(lv_event_get_target(e));
+
+    lvgui_note_control_drag();    /* the knob was dragged: not "back" */
+    if (which == EQ_P_FREQ)
+        b->cutoff = eq_pos_to_f(v);
+    else if (which == EQ_P_Q)
+        b->q = v;
+    else
+        b->gain = v;
+    be_eq_apply_band(g_eq_band);           /* live: stock pushes the band's coefs */
+    eq_params_refresh(false);
+}
+
+static void eq_pre_cb(lv_event_t *e)
+{
+    const struct int_setting *ps = eq_get_precut_setting();
+    char b[32];
+
+    lvgui_note_control_drag();    /* the knob was dragged: not "back" */
+    global_settings.eq_precut = lv_slider_get_value(lv_event_get_target(e));
+    eq_apply_precut();
+    if (ps->formatter)
+        ps->formatter(b, sizeof b, global_settings.eq_precut, "dB");
+    else
+        snprintf(b, sizeof b, "%d", global_settings.eq_precut);
+    /* the stock formatter prints a leading blank for an unset cut */
+    lv_label_set_text(g_eq_pre_val, b[0] == ' ' ? b + 1 : b);
+    eq_curve_redraw();              /* the pre-cut moves the curve */
+}
+
+static void eq_master_cb(lv_event_t *e)
+{
+    (void)e;
+    eq_switch_set(g_eq_sw, !eq_switch_on(g_eq_sw));
+    global_settings.eq_enabled = eq_switch_on(g_eq_sw);
+    eq_enabled_option_callback(global_settings.eq_enabled);
+}
+
+/* the stock save asks for a preset name (a blocking keyboard): it runs
+ * from the pump loop, not from inside the click handler */
+static void eq_save_cb(lv_event_t *e)
+{
+    (void)e;
+    g_eq_ask_save = true;
+}
+
+static void eq_back_cb(lv_event_t *e)
+{
+    (void)e;
+    g_eq_done = true;
+}
+
+/* the confirm dialog blocks, so it runs from the pump loop, not from here */
+static void eq_reset_cb(lv_event_t *e)
+{
+    (void)e;
+    g_eq_ask_reset = true;
+}
+
+/* ---- type picker: a non-blocking sheet drawn inside the EQ screen --------- */
 
 static void eq_sheet_close(void)
 {
@@ -1293,31 +1460,30 @@ static void eq_sheet_scrim_cb(lv_event_t *e)
 
 static void eq_sheet_row_cb(lv_event_t *e)
 {
-    int sel = (int)(intptr_t)lv_event_get_user_data(e);
+    int sel = (int)(long)lv_event_get_user_data(e);
     struct eq_band_setting *b = &global_settings.eq_band_settings[g_eq_band];
 
     b->type = sel == 0 ? EQ_FILTER_LOW_SHELF :
               sel == 2 ? EQ_FILTER_HIGH_SHELF : EQ_FILTER_PEAK;
-    lv_label_set_text(g_eq_type_val, eq_type_name_short(b->type));
     eq_sheet_close();
-    eq_curve_redraw();
     be_eq_apply_band(g_eq_band);           /* stock: band coef push only */
+    eq_params_refresh(true);
 }
 
 static void eq_type_open_cb(lv_event_t *e)
 {
     static const char *names[3];
-    lv_obj_t *panel = lv_obj_get_parent(g_eq_type_val);
     struct eq_band_setting *b = &global_settings.eq_band_settings[g_eq_band];
     int cur = b->type == EQ_FILTER_LOW_SHELF ? 0 :
               b->type == EQ_FILTER_HIGH_SHELF ? 2 : 1;
+    const int SH = 54 + 3 * 52 + 56;
 
     (void)e;
     if (g_eq_sheet)
         return;
-    names[0] = str(LANG_EQUALIZER_BAND_LOW_SHELF);
-    names[1] = str(LANG_EQUALIZER_BAND_PEAK);
-    names[2] = str(LANG_EQUALIZER_BAND_HIGH_SHELF);
+    names[0] = (const char *)str(LANG_EQUALIZER_BAND_LOW_SHELF);
+    names[1] = (const char *)str(LANG_EQUALIZER_BAND_PEAK);
+    names[2] = (const char *)str(LANG_EQUALIZER_BAND_HIGH_SHELF);
 
     lv_obj_t *scrim = lv_obj_create(lv_layer_top());
     lv_obj_set_size(scrim, 360, 480);
@@ -1332,7 +1498,6 @@ static void eq_type_open_cb(lv_event_t *e)
     lv_obj_add_event_cb(scrim, eq_sheet_scrim_cb, LV_EVENT_CLICKED, NULL);
     g_eq_sheet = scrim;
 
-    const int SH = 54 + 3 * 52 + 56;
     lv_obj_t *sh = lv_obj_create(scrim);
     lv_obj_set_size(sh, 360, SH);
     lv_obj_set_pos(sh, 0, 480 - SH);
@@ -1371,7 +1536,7 @@ static void eq_type_open_cb(lv_event_t *e)
         lv_obj_set_style_pad_all(row, 0, 0);
         lv_obj_set_style_pad_left(row, 16, 0);
         lv_obj_add_event_cb(row, eq_sheet_row_cb, LV_EVENT_CLICKED,
-                            (void *)(intptr_t)i);
+                            (void *)(long)i);
         lv_obj_t *l = lv_label_create(row);
         lv_label_set_text(l, names[i]);
         lv_obj_set_style_text_font(l, th->font_cjk, 0);
@@ -1406,25 +1571,288 @@ static void eq_type_open_cb(lv_event_t *e)
     lv_refr_now(NULL);
 }
 
-static lv_obj_t *eq_btn_new(lv_obj_t *parent, int x, int y, int w, int h,
-                            const char *txt, bool primary, bool sym,
-                            lv_event_cb_t cb, void *ud)
+/* ---- the editor -------------------------------------------------------- */
+
+static void eq_session_cancel(void)
 {
-    lv_obj_t *b = lv_btn_create(parent);
-    lv_obj_set_size(b, w, h);
-    lv_obj_set_pos(b, x, y);
-    lv_obj_set_style_bg_color(b, th->accent_blue, 0);
-    lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
-    lv_obj_set_style_radius(b, sym ? h / 2 : 10, 0);
-    lv_obj_set_style_shadow_width(b, 0, 0);
-    lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, ud);
-    lv_obj_add_event_cb(b, cb, LV_EVENT_LONG_PRESSED_REPEAT, ud);
-    lv_obj_t *l = lv_label_create(b);
-    lv_label_set_text(l, txt);
-    lv_obj_set_style_text_font(l, sym ? th->font_symbol : th->font_cjk, 0);
-    lv_obj_set_style_text_color(l, lv_color_white(), 0);
-    lv_obj_center(l);
-    return b;
+    g_eq_abort = true;
+    g_menu_cancel = true;
+}
+
+bool lvgui_eq_graphical(void)
+{
+    const struct int_setting *ps = eq_get_precut_setting();
+    char b[32];
+
+    g_eq_done = false;
+    g_eq_abort = false;
+    g_eq_ask_reset = false;
+    g_eq_ask_save = false;
+    g_eq_band = 0;
+    g_eq_tab_band = -1;
+    g_eq_range = 0;                    /* new axis labels this time */
+    g_eq_sheet = NULL;
+
+    lv_obj_t *panel = lv_obj_create(lv_layer_top());
+    lv_obj_set_size(panel, 360, 480);
+    lv_obj_set_pos(panel, 0, 0);
+    lv_obj_add_flag(panel, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_clear_flag(panel, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_bg_color(panel, th->glass_bg, 0);
+    lv_obj_set_style_bg_opa(panel, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(panel, 0, 0);
+    lv_obj_set_style_radius(panel, 0, 0);
+    lv_obj_set_style_pad_all(panel, 0, 0);
+
+    /* header: back, title, reset, the EQ's own on/off switch */
+    lv_obj_t *t = lv_label_create(panel);
+    lv_label_set_text(t, str(LANG_EQUALIZER_GRAPHICAL));
+    lv_obj_set_style_text_font(t, th->font_title, 0);
+    lv_obj_set_style_text_color(t, th->fg_text, 0);
+    lv_obj_set_width(t, 200);
+    lv_obj_set_style_text_align(t, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_pos(t, 80, 3);
+
+    ui_round_btn(panel, 8, 6, 32, LV_SYMBOL_LEFT, true, false,
+                 eq_back_cb, NULL);
+    ui_round_btn(panel, 254, 6, 32, LV_SYMBOL_REFRESH, true, false,
+                 eq_reset_cb, NULL);
+    g_eq_sw = eq_switch_new(panel, 304, 9, eq_master_cb);
+    eq_switch_set(g_eq_sw, global_settings.eq_enabled);
+
+    /* the curve's grid: dB lines, a line per decade, their labels */
+    static const int gfx[3] = {100, 1000, 10000};
+    static const char *const glx[3] = {"100", "1k", "10k"};
+
+    for (int g = 0; g < 5; g++)
+    {
+        int y = EQ_PLOT_Y + g * (EQ_PLOT_H / 4);
+
+        eq_line_new(panel, EQ_PLOT_X, y, EQ_PLOT_W, 1,
+                    g == 2 ? LV_OPA_30 : LV_OPA_10);
+        lv_obj_t *lb = lv_label_create(panel);
+        lv_label_set_text(lb, "");      /* written by eq_axis_refresh */
+        g_eq_db_lbl[g] = lb;
+        lv_obj_set_style_text_font(lb, th->font_symbol, 0);
+        lv_obj_set_style_text_color(lb, th->fg_text, 0);
+        lv_obj_set_style_text_opa(lb, LV_OPA_60, 0);
+        lv_obj_set_width(lb, 32);
+        lv_obj_set_style_text_align(lb, LV_TEXT_ALIGN_RIGHT, 0);
+        lv_obj_set_pos(lb, 0, y - 8);
+    }
+    for (int g = 0; g < 3; g++)
+    {
+        int x = eq_f_to_x(gfx[g]);
+
+        eq_line_new(panel, x, EQ_PLOT_Y, 1, EQ_PLOT_H, LV_OPA_10);
+        lv_obj_t *lb = lv_label_create(panel);
+        lv_label_set_text(lb, glx[g]);
+        lv_obj_set_style_text_font(lb, th->font_symbol, 0);
+        lv_obj_set_style_text_color(lb, th->fg_text, 0);
+        lv_obj_set_style_text_opa(lb, LV_OPA_60, 0);
+        lv_obj_set_width(lb, 40);
+        lv_obj_set_style_text_align(lb, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_set_pos(lb, x - 20, EQ_PLOT_Y + EQ_PLOT_H + 4);
+    }
+
+    /* the response curve, and a dot on it at the selected band */
+    g_eq_line = lv_line_create(panel);
+    lv_obj_set_style_line_color(g_eq_line, th->accent, 0);
+    lv_obj_set_style_line_width(g_eq_line, 3, 0);
+    lv_obj_set_style_line_rounded(g_eq_line, true, 0);
+    lv_obj_set_pos(g_eq_line, 0, 0);
+    lv_obj_clear_flag(g_eq_line, LV_OBJ_FLAG_CLICKABLE);
+
+    g_eq_mark = lv_obj_create(panel);
+    lv_obj_set_size(g_eq_mark, 12, 12);
+    lv_obj_set_style_radius(g_eq_mark, 6, 0);
+    lv_obj_set_style_bg_color(g_eq_mark, th->accent_blue, 0);
+    lv_obj_set_style_bg_opa(g_eq_mark, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(g_eq_mark, 0, 0);
+    lv_obj_set_style_pad_all(g_eq_mark, 0, 0);
+    shell_style_shadow_off(g_eq_mark);
+    lv_obj_clear_flag(g_eq_mark, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+
+    /* pre-amp (the stock pre-cut): 0 .. -24 dB */
+    lv_obj_t *l = lv_label_create(panel);
+    lv_label_set_text(l, str(LANG_EQUALIZER_PRECUT));
+    /* fixed-size captions: the rows are laid out for them, whatever the
+     * UI font size setting is */
+    lv_obj_set_style_text_font(l, th->font_small, 0);
+    lv_obj_set_style_text_color(l, th->fg_text, 0);
+    lv_obj_set_pos(l, 12, 196);
+
+    g_eq_pre_val = lv_label_create(panel);
+    lv_obj_set_style_text_font(g_eq_pre_val, th->font_small, 0);
+    lv_obj_set_style_text_color(g_eq_pre_val, th->fg_text, 0);
+    lv_obj_set_width(g_eq_pre_val, 92);
+    lv_obj_set_style_text_align(g_eq_pre_val, LV_TEXT_ALIGN_RIGHT, 0);
+    lv_obj_set_pos(g_eq_pre_val, 256, 196);
+
+    g_eq_pre_sl = eq_slider_new(panel, 112, 206, 138, ps->min, ps->max,
+                                eq_pre_cb, NULL);
+    lv_slider_set_value(g_eq_pre_sl, global_settings.eq_precut, LV_ANIM_OFF);
+    if (ps->formatter)
+        ps->formatter(b, sizeof b, global_settings.eq_precut, "dB");
+    else
+        snprintf(b, sizeof b, "%d", global_settings.eq_precut);
+    lv_label_set_text(g_eq_pre_val, b[0] == ' ' ? b + 1 : b);
+
+    /* the band strip: scrolls sideways, tap a tab to edit that band */
+    g_eq_tab_row = lv_obj_create(panel);
+    lv_obj_set_size(g_eq_tab_row, 360, 40);
+    lv_obj_set_pos(g_eq_tab_row, 0, 232);
+    lv_obj_set_style_bg_opa(g_eq_tab_row, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(g_eq_tab_row, 0, 0);
+    lv_obj_set_style_pad_all(g_eq_tab_row, 0, 0);
+    lv_obj_set_scroll_dir(g_eq_tab_row, LV_DIR_HOR);
+    lv_obj_add_event_cb(g_eq_tab_row, eq_strip_scroll_cb, LV_EVENT_SCROLL,
+                        NULL);
+    lv_obj_set_scrollbar_mode(g_eq_tab_row, LV_SCROLLBAR_MODE_OFF);
+    lv_obj_clear_flag(g_eq_tab_row, LV_OBJ_FLAG_SCROLL_ELASTIC);
+    shell_style_shadow_off(g_eq_tab_row);
+
+    for (int i = 0; i < EQ_NUM_BANDS; i++)
+    {
+        char name[16];
+
+        lv_obj_t *tab = lv_obj_create(g_eq_tab_row);
+        lv_obj_set_size(tab, 72, 36);
+        lv_obj_set_pos(tab, 6 + i * 78, 2);
+        lv_obj_set_style_radius(tab, 10, 0);
+        lv_obj_set_style_bg_color(tab, th->accent_blue, 0);
+        lv_obj_set_style_bg_opa(tab, LV_OPA_TRANSP, 0);
+        lv_obj_set_style_border_width(tab, 0, 0);
+        lv_obj_set_style_pad_all(tab, 0, 0);
+        shell_style_shadow_off(tab);
+        lv_obj_clear_flag(tab, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_add_event_cb(tab, eq_tab_cb, LV_EVENT_CLICKED, (void *)(long)i);
+        g_eq_tabs[i] = tab;
+
+        lv_obj_t *tl = lv_label_create(tab);
+        snprintf(name, sizeof name, "Band%d", i);
+        lv_label_set_text(tl, name);
+        lv_obj_set_style_text_font(tl, th->font_cn, 0);
+        lv_obj_set_style_text_color(tl, th->fg_dim, 0);
+        lv_obj_set_width(tl, 72);
+        lv_obj_set_style_text_align(tl, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_set_pos(tl, 0, 3);
+        g_eq_tab_lbl[i] = tl;
+
+    }
+
+    /* the selected band's parameters */
+    for (int k = 0; k < 3; k++)
+    {
+        lv_obj_t *lb = lv_label_create(panel);
+
+        lv_obj_set_style_text_font(lb, th->font_small, 0);
+        lv_obj_set_style_text_color(lb, th->fg_text, 0);
+        lv_obj_set_pos(lb, 12, EQ_ROW_Y + k * EQ_ROW_STEP);
+        g_eq_labels[k] = lb;
+    }
+    g_eq_sliders[EQ_P_FREQ] = eq_slider_new(panel, 12, EQ_ROW_Y + 31, 336,
+                                            0, 1000, eq_param_cb,
+                                            (void *)(long)EQ_P_FREQ);
+    g_eq_sliders[EQ_P_Q] = eq_slider_new(panel, 12,
+                                         EQ_ROW_Y + EQ_ROW_STEP + 31, 336,
+                                         EQ_Q_MIN, EQ_Q_MAX, eq_param_cb,
+                                         (void *)(long)EQ_P_Q);
+    g_eq_sliders[EQ_P_GAIN] = eq_slider_new(panel, 12,
+                                            EQ_ROW_Y + 2 * EQ_ROW_STEP + 31, 336,
+                                            EQ_GAIN_MIN, EQ_GAIN_MAX, eq_param_cb,
+                                            (void *)(long)EQ_P_GAIN);
+
+    /* filter type and the band's on/off switch */
+    lv_obj_t *chip = lv_obj_create(panel);
+    lv_obj_set_size(chip, 196, 34);
+    lv_obj_set_pos(chip, 12, 430);
+    lv_obj_set_style_bg_color(chip, th->accent, 0);
+    lv_obj_set_style_bg_opa(chip, LV_OPA_30, 0);
+    lv_obj_set_style_radius(chip, th->radius, 0);
+    lv_obj_set_style_border_width(chip, 0, 0);
+    lv_obj_set_style_pad_all(chip, 0, 0);
+    shell_style_shadow_off(chip);
+    lv_obj_clear_flag(chip, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_event_cb(chip, eq_type_open_cb, LV_EVENT_CLICKED, NULL);
+
+    g_eq_type_val = lv_label_create(chip);
+    lv_obj_set_style_text_font(g_eq_type_val, th->font_cjk, 0);
+    lv_obj_set_style_text_color(g_eq_type_val, th->fg_text, 0);
+    lv_label_set_long_mode(g_eq_type_val, LV_LABEL_LONG_DOT);
+    lv_obj_set_width(g_eq_type_val, 156);
+    lv_obj_set_pos(g_eq_type_val, 12, 4);
+
+    lv_obj_t *ar = lv_label_create(chip);
+    lv_label_set_text(ar, LV_SYMBOL_DOWN);
+    lv_obj_set_style_text_font(ar, th->font_symbol, 0);
+    lv_obj_set_style_text_color(ar, th->fg_text, 0);
+    lv_obj_align(ar, LV_ALIGN_RIGHT_MID, -10, 0);
+
+    /* save: Rockbox's own EQ preset (the stock save asks for a name) */
+    lv_obj_t *save = lv_btn_create(panel);
+    lv_obj_set_size(save, 124, 34);
+    lv_obj_set_pos(save, 224, 430);
+    lv_obj_set_style_radius(save, th->radius, 0);
+    lv_obj_set_style_bg_color(save, th->accent_blue, 0);
+    lv_obj_set_style_bg_opa(save, LV_OPA_COVER, 0);
+    lv_obj_set_style_shadow_width(save, 0, 0);
+    lv_obj_set_style_pad_all(save, 0, 0);
+    lv_obj_add_event_cb(save, eq_save_cb, LV_EVENT_CLICKED, NULL);
+    lv_obj_t *sl = lv_label_create(save);
+    lv_label_set_text(sl, str(LANG_EQUALIZER_SAVE));
+    lv_obj_set_style_text_font(sl, th->font_small, 0);
+    lv_obj_set_style_text_color(sl, lv_color_white(), 0);
+    lv_obj_center(sl);
+
+    eq_params_refresh(true);
+    lv_obj_invalidate(panel);
+    lv_refr_now(NULL);
+
+    ui_session_open(eq_session_cancel);
+    while (!g_eq_done)
+    {
+        lvgui_pump();
+        if (g_menu_cancel)
+        {
+            /* the back gesture (or Home, which sets g_eq_abort too) */
+            g_menu_cancel = false;
+            if (g_eq_sheet && !g_eq_abort)
+            {
+                /* one level, like everywhere else: the sheet only */
+                eq_sheet_close();
+                continue;
+            }
+            break;
+        }
+        if (g_eq_ask_reset)
+        {
+            g_eq_ask_reset = false;
+            if (shell_yesno_run((const char *)str(LANG_N3_CONFIRM_EQ_RESET)) == 0)
+            {
+                eq_reset_to_defaults();
+                be_eq_apply();
+                eq_params_refresh(true);
+            }
+        }
+        if (g_eq_ask_save)
+        {
+            g_eq_ask_save = false;
+            eq_save_preset_ex();
+        }
+    }
+    ui_session_close(eq_session_cancel);
+    eq_sheet_close();
+
+    /* every change was applied live; Home / lock just skip the file */
+    if (!g_eq_abort)
+        settings_save();
+    g_eq_abort = false;
+    /* the back gesture ended this editor, not the menu underneath it */
+    g_menu_cancel = false;
+    lv_obj_del(panel);
+    lvgui_pump();
+    return false;
 }
 
 /* ---- Bluetooth menu as a native do_menu tree -------------------------- */
@@ -1445,290 +1873,6 @@ MAKE_MENU(bt_lvgl_menu, ID2P(LANG_BLUETOOTH), NULL, Icon_Submenu,
 int lvgui_bt_menu(void)
 {
     return do_menu(&bt_lvgl_menu, NULL, NULL, false);
-}
-
-static bool g_eq_abort;
-
-static void eq_session_cancel(void)
-{
-    g_eq_abort = true;
-    g_menu_cancel = true;
-}
-
-bool lvgui_eq_graphical(void)
-{
-    const struct int_setting *is = be_eq_gain_setting();
-    static char vb[EQ_NUM_BANDS][32];
-    static char fb[EQ_NUM_BANDS][16];
-
-    g_eq_done = false;
-    g_eq_abort = false;
-    g_eq_band = 0;
-
-    lv_obj_t *scr = lv_layer_top();
-    lv_obj_t *panel = lv_obj_create(scr);
-    lv_obj_set_size(panel, 360, 480);
-    lv_obj_set_pos(panel, 0, 0);
-    lv_obj_add_flag(panel, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_clear_flag(panel, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_style_bg_color(panel, th->glass_bg, 0);
-    lv_obj_set_style_bg_opa(panel, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(panel, 0, 0);
-    lv_obj_set_style_radius(panel, 0, 0);
-    lv_obj_set_style_pad_all(panel, 0, 0);
-    /* no click-to-close: only the finish button exits */
-
-    /* header */
-    lv_obj_t *t = lv_label_create(panel);
-    lv_label_set_text(t, str(LANG_EQUALIZER_GRAPHICAL));
-    lv_obj_set_style_text_font(t, th->font_cjk, 0);
-    lv_obj_set_style_text_color(t, th->fg_text, 0);
-    lv_obj_set_pos(t, 14, 12);
-    eq_btn_new(panel, 282, 8, 64, 32, str(LANG_N3_DONE), true, false,
-               eq_scrim_cb, NULL);
-
-    /* curve grid: horizontal dB lines + labels, vertical decade lines */
-    static const int gyy[5] = {48, 96, 144, 192, 240};
-    static const char *gly[5] = {"+12", "+6", "0", "-6", "-12"};
-    for (int g = 0; g < 5; g++)
-    {
-        lv_obj_t *ln = lv_obj_create(panel);
-        lv_obj_set_size(ln, 318, 1);
-        lv_obj_set_pos(ln, 38, gyy[g]);
-        lv_obj_set_style_bg_color(ln, th->fg_text, 0);
-        lv_obj_set_style_bg_opa(ln, g == 2 ? LV_OPA_30 : LV_OPA_10, 0);
-        lv_obj_set_style_border_width(ln, 0, 0);
-        lv_obj_clear_flag(ln, LV_OBJ_FLAG_SCROLLABLE);
-        lv_obj_clear_flag(ln, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_t *lb = lv_label_create(panel);
-        lv_label_set_text(lb, gly[g]);
-        lv_obj_set_style_text_font(lb, th->font_symbol, 0);
-        lv_obj_set_style_text_color(lb, th->fg_text, 0);
-        lv_obj_set_style_text_opa(lb, LV_OPA_50, 0);
-        lv_obj_set_pos(lb, 0, gyy[g] - 7);
-    }
-    static const int gxx[3] = {109, 214, 318};
-    static const char *glx[3] = {"100", "1k", "10k"};
-    for (int g = 0; g < 3; g++)
-    {
-        lv_obj_t *ln = lv_obj_create(panel);
-        lv_obj_set_size(ln, 1, 192);
-        lv_obj_set_pos(ln, gxx[g], 48);
-        lv_obj_set_style_bg_color(ln, th->fg_text, 0);
-        lv_obj_set_style_bg_opa(ln, LV_OPA_10, 0);
-        lv_obj_set_style_border_width(ln, 0, 0);
-        lv_obj_clear_flag(ln, LV_OBJ_FLAG_SCROLLABLE);
-        lv_obj_clear_flag(ln, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_t *lb = lv_label_create(panel);
-        lv_label_set_text(lb, glx[g]);
-        lv_obj_set_style_text_font(lb, th->font_symbol, 0);
-        lv_obj_set_style_text_color(lb, th->fg_text, 0);
-        lv_obj_set_style_text_opa(lb, LV_OPA_50, 0);
-        lv_obj_set_pos(lb, gxx[g] - 8, 244);
-    }
-
-    /* response curve */
-    g_eq_line = lv_line_create(panel);
-    lv_obj_set_style_line_color(g_eq_line, th->accent, 0);
-    lv_obj_set_style_line_width(g_eq_line, 3, 0);
-    lv_obj_set_style_line_rounded(g_eq_line, true, 0);
-    lv_obj_set_pos(g_eq_line, 0, 0);
-    eq_curve_redraw();
-
-    /* band slider row: horizontally scrollable, ten columns */
-    lv_obj_t *row = lv_obj_create(panel);
-    lv_obj_set_size(row, 360, 148);
-    lv_obj_set_pos(row, 0, 262);
-    lv_obj_set_style_bg_opa(row, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_width(row, 0, 0);
-    lv_obj_set_style_pad_all(row, 0, 0);
-    lv_obj_set_scroll_dir(row, LV_DIR_HOR);
-    lv_obj_set_scrollbar_mode(row, LV_SCROLLBAR_MODE_OFF);
-    lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLL_ELASTIC);
-    lv_obj_set_size(row, 360, 148);              /* viewport */
-    /* NOTE: do NOT call lv_obj_set_content_width() here -- in LVGL 8 it
-     * resizes the object itself (content + pad), which made the row 704px
-     * wide and killed the scroll range.  The absolutely positioned band
-     * columns already extend the scrollable area. */
-    g_eq_row = row;
-    /* band prev/next: two separate wide bar buttons */
-    static const int pgx[2] = { 156, 258 };
-    for (int k = 0; k < 2; k++)
-    {
-        lv_obj_t *b = lv_obj_create(panel);
-        lv_obj_set_size(b, 90, 30);
-        lv_obj_set_pos(b, pgx[k], 440);
-        lv_obj_set_style_radius(b, 15, 0);
-        lv_obj_set_style_bg_color(b, th->btn_secondary, 0);
-        lv_obj_set_style_bg_opa(b, th->btn_secondary_opa, 0);
-        lv_obj_set_style_border_color(b, th->border_white, 0);
-        lv_obj_set_style_border_opa(b, th->card_border_opa, 0);
-        lv_obj_set_style_border_width(b, 1, 0);
-        lv_obj_set_style_pad_all(b, 0, 0);
-        lv_obj_set_style_shadow_width(b, 0, 0);
-        lv_obj_clear_flag(b, LV_OBJ_FLAG_SCROLLABLE);
-        lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_add_event_cb(b, eq_scroll_cb, LV_EVENT_CLICKED,
-                            (void *)(intptr_t)(k ? 1 : -1));
-        lv_obj_t *l = lv_label_create(b);
-        lv_label_set_text(l, k ? LV_SYMBOL_RIGHT : LV_SYMBOL_LEFT);
-        lv_obj_set_style_text_font(l, th->font_symbol, 0);
-        lv_obj_set_style_text_color(l, th->fg_text, 0);
-        lv_obj_center(l);
-        if (k)
-            g_eq_pg_r = b;
-        else
-            g_eq_pg_l = b;
-    }
-
-    for (int i = 0; i < EQ_NUM_BANDS; i++)
-    {
-        int x0 = 4 + i * 68;
-
-        eq_fmt_freq(global_settings.eq_band_settings[i].cutoff,
-                    fb[i], sizeof fb[i]);
-        g_eq_freq[i] = lv_label_create(row);
-        lv_label_set_text(g_eq_freq[i], fb[i]);
-        lv_obj_set_style_text_font(g_eq_freq[i], th->font_symbol, 0);
-        lv_obj_set_style_text_color(g_eq_freq[i], th->fg_text, 0);
-        lv_obj_set_width(g_eq_freq[i], 68);
-        lv_obj_set_style_text_align(g_eq_freq[i], LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_set_pos(g_eq_freq[i], x0, 2);
-        lv_obj_set_style_bg_color(g_eq_freq[i], th->accent, 0);
-        lv_obj_set_style_bg_opa(g_eq_freq[i], LV_OPA_TRANSP, 0);
-        lv_obj_set_style_radius(g_eq_freq[i], 8, 0);
-        lv_obj_add_flag(g_eq_freq[i], LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_add_event_cb(g_eq_freq[i], eq_col_cb, LV_EVENT_CLICKED,
-                            (void *)(long)i);
-
-        lv_obj_t *sl = lv_slider_create(row);
-        lv_obj_set_size(sl, 24, 92);             /* h > w -> vertical */
-        lv_slider_set_range(sl, is->min, is->max);
-        lv_slider_set_value(sl, global_settings.eq_band_settings[i].gain,
-                            LV_ANIM_OFF);
-        lv_obj_set_pos(sl, x0 + 18, 20);
-        lv_obj_set_style_bg_color(sl, th->fg_text, LV_PART_MAIN);
-        lv_obj_set_style_bg_opa(sl, LV_OPA_50, LV_PART_MAIN);
-        lv_obj_set_style_bg_color(sl, th->accent_blue, LV_PART_INDICATOR);
-        lv_obj_set_style_bg_color(sl, lv_color_white(), LV_PART_KNOB);
-        lv_obj_set_style_border_color(sl, th->fg_text, LV_PART_KNOB);
-        lv_obj_set_style_border_width(sl, 2, LV_PART_KNOB);
-        lv_obj_add_event_cb(sl, eq_gain_cb, LV_EVENT_PRESSED, NULL);
-        lv_obj_add_event_cb(sl, eq_gain_cb, LV_EVENT_VALUE_CHANGED, NULL);
-        lv_obj_add_event_cb(sl, eq_gain_cb, LV_EVENT_RELEASED, NULL);
-        g_eq_sliders[i] = sl;
-
-        g_eq_vals[i] = lv_label_create(row);
-        lv_obj_set_style_text_font(g_eq_vals[i], th->font_symbol, 0);
-        lv_obj_set_style_text_color(g_eq_vals[i], th->fg_text, 0);
-        lv_obj_set_width(g_eq_vals[i], 68);
-        lv_label_set_long_mode(g_eq_vals[i], LV_LABEL_LONG_DOT);
-        lv_obj_set_style_text_align(g_eq_vals[i], LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_set_pos(g_eq_vals[i], x0, 112);
-        if (is->formatter)
-            is->formatter(vb[i], sizeof vb[i],
-                          global_settings.eq_band_settings[i].gain, "dB");
-        else
-            snprintf(vb[i], sizeof vb[i], "%d",
-                     global_settings.eq_band_settings[i].gain);
-        lv_label_set_text(g_eq_vals[i], vb[i]);
-        lv_obj_add_flag(g_eq_vals[i], LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_add_event_cb(g_eq_vals[i], eq_col_cb, LV_EVENT_CLICKED,
-                            (void *)(long)i);
-    }
-
-    /* selected-band steppers: frequency then Q */
-    lv_obj_t *c1 = lv_label_create(panel);
-    lv_label_set_text(c1, str(LANG_ID3_FREQUENCY));
-    lv_obj_set_style_text_font(c1, th->font_cjk, 0);
-    lv_obj_set_style_text_color(c1, th->fg_text, 0);
-    lv_obj_set_pos(c1, 14, 406);
-
-    g_eq_fc_val = lv_label_create(panel);
-    lv_obj_set_style_text_font(g_eq_fc_val, th->font_symbol, 0);
-    lv_obj_set_style_text_color(g_eq_fc_val, th->fg_text, 0);
-    lv_obj_set_width(g_eq_fc_val, 64);
-    lv_obj_set_style_text_align(g_eq_fc_val, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_pos(g_eq_fc_val, 98, 412);
-
-    lv_obj_t *c2 = lv_label_create(panel);
-    lv_label_set_text(c2, "Q");
-    lv_obj_set_style_text_font(c2, th->font_symbol, 0);
-    lv_obj_set_style_text_color(c2, th->fg_text, 0);
-    lv_obj_set_pos(c2, 204, 406);
-
-    g_eq_q_val = lv_label_create(panel);
-    lv_obj_set_style_text_font(g_eq_q_val, th->font_symbol, 0);
-    lv_obj_set_style_text_color(g_eq_q_val, th->fg_text, 0);
-    lv_obj_set_width(g_eq_q_val, 48);
-    lv_obj_set_style_text_align(g_eq_q_val, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_pos(g_eq_q_val, 268, 412);
-
-    eq_btn_new(panel, 58, 400, 34, 34, LV_SYMBOL_MINUS, false, true,
-               eq_fc_step_cb, NULL);
-    eq_btn_new(panel, 166, 400, 34, 34, LV_SYMBOL_PLUS, false, true,
-               eq_fc_step_cb, (void *)1);
-    eq_btn_new(panel, 224, 400, 34, 34, LV_SYMBOL_MINUS, false, true,
-               eq_q_step_cb, NULL);
-    eq_btn_new(panel, 320, 400, 34, 34, LV_SYMBOL_PLUS, false, true,
-               eq_q_step_cb, (void *)1);
-
-    /* selected-band filter type row: 低架 / 峰值 / 高架 */
-    lv_obj_t *c3 = lv_label_create(panel);
-    lv_label_set_text(c3, str(LANG_N3_TYPE));
-    lv_obj_set_style_text_font(c3, th->font_cjk, 0);
-    lv_obj_set_style_text_color(c3, th->fg_text, 0);
-    lv_obj_set_pos(c3, 14, 444);
-
-    g_eq_type_val = lv_label_create(panel);
-    lv_obj_set_style_text_font(g_eq_type_val, th->font_cjk, 0);
-    lv_obj_set_style_text_color(g_eq_type_val, th->fg_text, 0);
-    lv_obj_set_width(g_eq_type_val, 64);
-    lv_obj_set_style_text_align(g_eq_type_val, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_pos(g_eq_type_val, 98, 444);
-
-    lv_obj_set_width(g_eq_type_val, 84);
-    lv_obj_set_pos(g_eq_type_val, 58, 442);
-    lv_obj_set_style_bg_color(g_eq_type_val, th->accent, 0);
-    lv_obj_set_style_bg_opa(g_eq_type_val, LV_OPA_30, 0);
-    lv_obj_set_style_radius(g_eq_type_val, 10, 0);
-    lv_obj_set_style_pad_ver(g_eq_type_val, 3, 0);
-    lv_obj_add_flag(g_eq_type_val, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_event_cb(g_eq_type_val, eq_type_open_cb, LV_EVENT_CLICKED, NULL);
-
-    /* pager is created early: raise it above the type row */
-    lv_obj_move_foreground(g_eq_pg_l);
-    lv_obj_move_foreground(g_eq_pg_r);
-
-    eq_sel_refresh();
-    lv_obj_invalidate(panel);
-    lv_refr_now(NULL);
-
-    ui_session_open(eq_session_cancel);
-    while (!g_eq_done && !g_menu_cancel)
-        lvgui_pump();
-    ui_session_close(eq_session_cancel);
-
-    if (g_eq_abort)
-    {
-        /* Home / lock: leave without touching the stored curve */
-        g_eq_abort = false;
-        g_menu_cancel = false;
-        lv_obj_del(panel);
-        lvgui_pump();
-        return false;
-    }
-    if (g_menu_cancel)
-    {
-        /* the back gesture leaves the editor and applies, like Done */
-        g_menu_cancel = false;
-        g_eq_done = true;
-    }
-
-    eq_write_apply();
-    lv_obj_del(panel);
-    lvgui_pump();
-    return false;
 }
 
 /* ---- native date/time editor (screens.c set_time_screen stand-in) ------- */

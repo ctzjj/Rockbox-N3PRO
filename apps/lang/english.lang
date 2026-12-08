@@ -19868,3 +19868,31 @@
     *: ""
   </voice>
 </phrase>
+<phrase>
+  id: LANG_N3_LOCK_DATE
+  desc: Lock screen date line: month name, day of month, weekday name
+  user: core
+  <source>
+    *: "%s %d, %s"
+  </source>
+  <dest>
+    *: "%s %d, %s"
+  </dest>
+  <voice>
+    *: ""
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_N3_CONFIRM_EQ_RESET
+  desc: LVGL parametric EQ: confirm before restoring the default curve
+  user: core
+  <source>
+    *: "Reset the equalizer to its defaults?"
+  </source>
+  <dest>
+    *: "Reset the equalizer to its defaults?"
+  </dest>
+  <voice>
+    *: ""
+  </voice>
+</phrase>

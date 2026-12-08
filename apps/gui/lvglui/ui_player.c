@@ -444,16 +444,21 @@ static lv_obj_t *dr_chip(lv_obj_t *parent, lv_coord_t x, lv_coord_t y,
     return l;
 }
 
-static void dr_rep_cb(lv_event_t *e)
+/* the stock menus block (they run their own screen): they go through
+ * a job, never through the click handler itself */
+static void dr_menu_job(void *param)
+{
+    void (*menu)(void) = param;
+
+    menu();
+}
+
+static void dr_playback_cb(lv_event_t *e)
 {
     player_t *p = lv_event_get_user_data(e);
-    player_cycle_repeat(p);
-    static char names[3][48];
-    static const int modes[3] = { LANG_OFF, LANG_ALL, LANG_REPEAT_ONE };
-    for (int i = 0; i < 3; i++)
-        snprintf(names[i], sizeof names[i], "%s · %s", str(LANG_REPEAT),
-                 str(modes[i]));
-    lv_label_set_text(p->dr_rep, names[be_player_repeat_mode()]);
+
+    drawer_close(p);
+    lvgui_run_job(dr_menu_job, (void *)be_playback_menu);
 }
 
 static void dr_shf_cb(lv_event_t *e)
@@ -466,11 +471,12 @@ static void dr_shf_cb(lv_event_t *e)
     lv_label_set_text(p->dr_shf, b);
 }
 
-static void dr_vol_cb(lv_event_t *e)
+static void dr_sound_cb(lv_event_t *e)
 {
     player_t *p = lv_event_get_user_data(e);
+
     drawer_close(p);
-    vol_toggle(p);
+    lvgui_run_job(dr_menu_job, (void *)be_sound_menu);
 }
 
 static void dr_pl_cb(lv_event_t *e)
@@ -528,25 +534,18 @@ static void drawer_open(player_t *p)
     lv_obj_set_style_text_color(t, th->fg_text, 0);
     lv_obj_set_pos(t, 16, 22);
 
-    /* playback settings */
-    char rb[3][48], sb[48];
-    static const int modes[3] = { LANG_OFF, LANG_ALL, LANG_REPEAT_ONE };
-    int rm = be_player_repeat_mode();
-    for (int i = 0; i < 3; i++)
-        snprintf(rb[i], sizeof rb[i], "%s · %s", str(LANG_REPEAT),
-                 str(modes[i]));
-    snprintf(sb, sizeof sb, "%s · %s", str(LANG_SHUFFLE),
+    /* playback settings / shuffle, then sound settings / playlist */
+    char sb[48];
+
+    snprintf(sb, sizeof sb, "%s - %s", str(LANG_SHUFFLE),
              be_player_shuffle() ? str(LANG_SET_BOOL_YES)
                                  : str(LANG_SET_BOOL_NO));
-    p->dr_rep = dr_chip(d, 16, 60,
-                        rb[(rm >= 0 && rm <= 2) ? rm : 0],
-                        dr_rep_cb, p);
+    p->dr_rep = dr_chip(d, 16, 60, str(LANG_PLAYBACK),
+                        dr_playback_cb, p);
     p->dr_shf = dr_chip(d, 196, 60, sb, dr_shf_cb, p);
-
-    /* sound settings */
-    dr_chip(d, 16, 112, str(LANG_VOLUME), dr_vol_cb, p);
+    /* second row: sound settings on the left, the playlist on the right */
+    dr_chip(d, 16, 112, str(LANG_SOUND_SETTINGS), dr_sound_cb, p);
     dr_chip(d, 196, 112, str(LANG_PLAYLIST), dr_pl_cb, p);
-
     lv_anim_t a;
     lv_anim_init(&a);
     lv_anim_set_var(&a, d);

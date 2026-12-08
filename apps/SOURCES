@@ -38,6 +38,7 @@ gui/lvglui/fonts/NotoSansSC_16.c
 gui/lvglui/fonts/NotoSansSC_14.c
 gui/lvglui/fonts/NotoSansSC_20.c
 gui/lvglui/fonts/NotoSansSC_CN16.c
+gui/lvglui/fonts/NotoSansSC_Clock72.c
 #endif
 menus/menu_common.c
 menus/display_menu.c

@@ -283,6 +283,22 @@ other lines.
 - **Language ids are positional**; stale `.lng` files mislabel every later id.
 - **Plugins keep the classic renderer**; they run inside a job, so LVGL is not
   pumping while they draw.
+- **The lock screen takes no input.** `shell_lock_show()` draws the date, a
+  72 px clock (`th->font_clock`, a digits-only font) and a display-only
+  now-playing card; nothing on it is clickable (a lock screen is there to
+  block stray touches), and the lock ends whenever the screen object is
+  destroyed, not only on the swipe.
+- **The parametric EQ draws the stock DSP.** `lvgui_eq_graphical()` in
+  `ui_stock.c` evaluates the same biquads as
+  `lib/rbcodec/dsp/dsp_filter.c` (Q applies to the shelves too, the
+  coefficients belong to the DSP output rate, a gain-0 band is bypassed,
+  the pre-cut is a flat offset), so change the two together; the axis range
+  comes from `EQ_GAIN_MAX`, not from a literal. Its sliders and band strip
+  run to the screen edges, so a control reports its drag with
+  `lvgui_note_control_drag()` and only then does the side-edge back gesture
+  stand back.
+- **An LVGL 8 slider only takes a press on its knob**: give the knob pads
+  and an `lv_obj_set_ext_click_area()` ring, or it is unusable.
 
 ---
 

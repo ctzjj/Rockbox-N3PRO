@@ -25,6 +25,7 @@
 #include "lvgl.h"
 #include "lvgl_ui.h"
 #include "ui_theme.h"
+#include "ui_widgets.h"
 #include "ui_backend.h"
 #include "lang.h"
 #include "string-extra.h"
@@ -1987,7 +1988,14 @@ int shell_list_pick_live(const char *title, const char **items, int count,
     g_pick_move_ud = ud;
 
     lv_obj_t *list;
-    shell_menu_screen_push(title, &list, pick_close_cb);
+    lv_obj_t *scr = shell_menu_screen_push(title, &list, pick_close_cb);
+    /* pick_close_cb only completes the picker that owns g_pick_scr.  This
+     * screen is also popped by the back gesture (lvgui_menu_cancel() hands
+     * the swipe to the nav stack because the option screen is on top of the
+     * menu): without the registration the DELETE event went unnoticed, the
+     * wait below never returned and the job sat in this call with the menu
+     * visible underneath and dead to every tap until HOME. */
+    g_pick_scr = scr;
 
     g_pick_rows = malloc(count * sizeof(lv_obj_t *));
     for (int i = 0; i < count; i++)
@@ -2009,6 +2017,8 @@ int shell_list_pick_live(const char *title, const char **items, int count,
     g_pick_rows = NULL;
     g_pick_icns = NULL;
     g_pick_grads = NULL;
+    if (g_pick_scr == scr)
+        g_pick_scr = NULL;      /* this picker is over */
     return ret;
 }
 
@@ -2039,6 +2049,18 @@ bool shell_toast_is_sticky(void)
  * shows it, or removes the current one when msg is empty/NULL. */
 /* Android-style toast: translucent black pill, white text, optional icon
  * (pass an LVGL symbol glyph, or NULL). Blocks for `ticks` when > 0. */
+/* Is a blocking panel up?  The control centre must not be pulled over
+ * a keyboard, a yes/no, a picker sheet or a full-screen editor (they
+ * all sit on the top layer).  A toast is not one of those: it is only
+ * a message, and counting it kept the pull-down dead wherever one
+ * lingered (the main menu, the settings screens). */
+bool shell_modal_up(void)
+{
+    uint32_t n = lv_obj_get_child_cnt(lv_layer_top());
+
+    return n > (g_splash ? 1u : 0u);
+}
+
 void shell_toast(int ticks, const char *msg, const char *icon)
 {
     shell_toast_clear();
@@ -2464,22 +2486,285 @@ static void dock_set_dlna_art(void)
     be_dlna_art_unlock();
 }
 
-/* ---- lock screen (clock only, up-swipe to unlock) ---------------------- */
+/* ---- lock screen ------------------------------------------------------- */
+/* Phone-style lock screen: the wallpaper stays (dimmed), the date sits over
+ * a large clock, and while something plays a glass "now playing" card hangs
+ * under it; swipe-up hint and home bar at the bottom.  Nothing here takes
+ * input: a lock screen exists to keep stray touches from doing anything, so
+ * the card only shows (the transport lives on the player page).  The screens
+ * below are not the active screen and receive nothing either. */
 int lvgl_shell_locked;
 static lv_timer_t *lock_tm;
-static lv_obj_t *lock_time_l;
+static lv_obj_t *lock_scr;
+static lv_obj_t *lock_date_l, *lock_time_l, *lock_ampm_l;
+static lv_obj_t *lock_card, *lock_tile, *lock_img, *lock_note;
+static lv_obj_t *lock_title_l, *lock_sub_l, *lock_bar, *lock_el_l, *lock_len_l;
+static lvui_art_t *lock_art;
+static char lock_art_path[BE_PATH_MAX];
+static char lock_title[128], lock_sub[128];
+
+/* geometry on the 360x480 panel */
+#define LOCK_DATE_Y     52      /* date line                          */
+#define LOCK_CLOCK_Y    96      /* top of the 55 px clock digits      */
+#define LOCK_AMPM_GAP   10      /* clock -> AM/PM                     */
+#define LOCK_CARD_X     16
+#define LOCK_CARD_Y    236
+#define LOCK_CARD_W    328
+#define LOCK_CARD_H    128
+#define LOCK_ART_SIDE   96
+#define LOCK_TX        124      /* text column inside the card        */
+#define LOCK_TW        188
+
+static void lock_clock_refresh(void);
+static void lock_media_refresh(void);
+
+static void lock_fmt_time(char *b, size_t sz, long ms)
+{
+    long s = ms > 0 ? ms / 1000 : 0;
+
+    if (s >= 3600)
+        snprintf(b, sz, "%ld:%02ld:%02ld", s / 3600, s / 60 % 60, s % 60);
+    else
+        snprintf(b, sz, "%ld:%02ld", s / 60, s % 60);
+}
+
+static void lock_show(void *obj, bool on)
+{
+    if (on)
+        lv_obj_clear_flag(obj, LV_OBJ_FLAG_HIDDEN);
+    else
+        lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
+}
+
+/* the pixel buffer is ours, the lv_img is a child of the screen */
+static void lock_art_free(void)
+{
+    lock_img = NULL;
+    if (lock_art)
+    {
+        lvui_art_free(lock_art);
+        lock_art = NULL;
+    }
+}
+
+static void lock_art_drop(void)
+{
+    if (lock_img)
+    {
+        lv_obj_del(lock_img);
+        lock_img = NULL;
+    }
+    lock_art_free();
+}
+
+static void lock_clock_refresh(void)
+{
+    struct be_statusbar sb;
+    char b[16], d[96];
+    const char *fmt, *mon, *wd;
+    lv_coord_t w, wa = 0, x;
+
+    if (!lock_scr)
+        return;
+    be_statusbar_snapshot(&sb);
+    if (!sb.have_time)
+        return;
+
+    if (sb.timeformat_12h)
+    {
+        int h12 = sb.hour % 12;
+        snprintf(b, sizeof b, "%d:%02d", h12 ? h12 : 12, sb.min);
+    }
+    else
+        snprintf(b, sizeof b, "%02d:%02d", sb.hour, sb.min);
+
+    /* "Dec 7, Sun" / "12月7日 周日": the phrase carries the word order */
+    fmt = (const char *)str(LANG_N3_LOCK_DATE);
+    mon = (const char *)str(LANG_MONTH_JANUARY + sb.mon);
+    wd  = (const char *)str(LANG_WEEKDAY_SUNDAY + sb.wday);
+    if (!fmt || !fmt[0])
+        fmt = "%d/%d %s";
+    snprintf(d, sizeof d, fmt, mon ? mon : "", sb.mday, wd ? wd : "");
+    lv_label_set_text(lock_date_l, d);
+
+    /* clock and AM/PM are centred as one group */
+    lv_label_set_text(lock_time_l, b);
+    w = lv_txt_get_width(b, strlen(b), th->font_clock, 0, 0);
+    if (sb.timeformat_12h)
+    {
+        const char *ap = sb.hour < 12 ? "AM" : "PM";
+        lv_label_set_text(lock_ampm_l, ap);
+        wa = LOCK_AMPM_GAP + lv_txt_get_width(ap, strlen(ap), th->font_cjk, 0, 0);
+    }
+    lock_show(lock_ampm_l, sb.timeformat_12h);
+
+    x = (lv_obj_get_width(lock_scr) - w - wa) / 2;
+    lv_obj_set_pos(lock_time_l, x, LOCK_CLOCK_Y);
+    lv_obj_set_pos(lock_ampm_l, x + w + LOCK_AMPM_GAP,
+                   LOCK_CLOCK_Y
+                   + (th->font_clock->line_height - th->font_clock->base_line)
+                   - (th->font_cjk->line_height - th->font_cjk->base_line));
+}
+
+static void lock_media_refresh(void)
+{
+    struct be_player_info pi;
+    char tb[128], sb[224], eb[16], lb[16];    /* sb: artist + " - " + album */
+    const char *title = NULL, *sub = NULL, *path = NULL;
+    long el = 0, len = 0, es, ls;
+    bool bar = false;
+    int pos;
+
+    if (!lock_scr)
+        return;
+
+    /* same precedence as the home dock: the stream sources play through the
+     * file engine, so they have to be asked first */
+    if (be_netfm_active())
+    {
+        be_netfm_name(tb, sizeof tb);
+        title = tb[0] ? tb : (const char *)str(LANG_N3_NET_RADIO);
+        sub = (const char *)str(LANG_N3_NET_RADIO);
+    }
+    else if (be_dlna_active())
+    {
+        be_dlna_name(tb, sizeof tb);
+        title = tb[0] ? tb : "DLNA";
+        sub = "DLNA";
+        be_dlna_time(&el, &len);
+        bar = len > 0;
+    }
+    else if (be_bt_rx_active())
+    {
+        be_bt_rx_peer(tb, sizeof tb);
+        title = tb[0] ? tb : (const char *)str(LANG_BT_RX);
+        sub = (const char *)str(LANG_BT_RX);
+    }
+    else
+    {
+        be_player_info(&pi);
+        if (pi.active)
+        {
+            char e[sizeof pi.ext];
+            size_t i;
+
+            title = pi.title;
+            path = pi.path;
+            if (pi.artist[0] && pi.album[0])
+                snprintf(sb, sizeof sb, "%s - %s", pi.artist, pi.album);
+            else if (pi.artist[0] || pi.album[0])
+                strlcpy(sb, pi.artist[0] ? pi.artist : pi.album, sizeof sb);
+            else
+            {
+                /* no tags at all: the format is the only caption there is */
+                strlcpy(e, pi.ext, sizeof e);
+                for (i = 0; e[i]; i++)
+                    if (e[i] >= 'a' && e[i] <= 'z')
+                        e[i] -= 'a' - 'A';
+                snprintf(sb, sizeof sb, "%s", e);
+            }
+            sub = sb;
+            el = pi.elapsed;
+            len = pi.length;
+            bar = len > 0;
+        }
+    }
+
+    if (!title)
+    {
+        /* nothing to show: the clock alone */
+        lock_art_drop();
+        lock_art_path[0] = lock_title[0] = lock_sub[0] = 0;
+        lock_show(lock_card, false);
+    }
+    else
+    {
+        lock_show(lock_card, true);
+        if (strcmp(lock_title, title) != 0)
+        {
+            strlcpy(lock_title, title, sizeof lock_title);
+            lv_label_set_text(lock_title_l, lock_title);
+        }
+        if (!sub)
+            sub = "";
+        if (strcmp(lock_sub, sub) != 0)
+        {
+            strlcpy(lock_sub, sub, sizeof lock_sub);
+            lv_label_set_text(lock_sub_l, lock_sub);
+        }
+
+        /* whole seconds keep the percentage inside 32-bit longs */
+        es = el / 1000;
+        ls = len / 1000;
+        pos = bar ? (int)(es * 1000 / ls) : 0;
+        if (pos < 0)
+            pos = 0;
+        if (pos > 1000)
+            pos = 1000;
+        lv_bar_set_value(lock_bar, pos, LV_ANIM_OFF);
+        lock_fmt_time(eb, sizeof eb, el);
+        lock_fmt_time(lb, sizeof lb, len);
+        lv_label_set_text(lock_el_l, eb);
+        lv_label_set_text(lock_len_l, lb);
+        lock_show(lock_bar, bar);
+        lock_show(lock_el_l, bar);
+        lock_show(lock_len_l, bar);
+    }
+
+    /* the cover follows the track; streams have none */
+    if (path)
+    {
+        if (strcmp(lock_art_path, path) != 0)
+        {
+            lock_art_drop();
+            strlcpy(lock_art_path, path, sizeof lock_art_path);
+            lock_art = lib_track_art_sized(path, LOCK_ART_SIDE, LOCK_ART_SIDE);
+            if (lock_art)
+            {
+                lock_img = lv_img_create(lock_tile);
+                lv_img_set_src(lock_img, &lock_art->dsc);
+                lv_obj_center(lock_img);
+                lv_obj_clear_flag(lock_img, LV_OBJ_FLAG_CLICKABLE);
+            }
+            lv_obj_set_style_bg_opa(lock_tile,
+                        lock_art ? LV_OPA_TRANSP : LV_OPA_COVER, 0);
+            lock_show(lock_note, !lock_art);
+        }
+    }
+    else
+    {
+        lock_art_drop();
+        lock_art_path[0] = 0;
+        lv_obj_set_style_bg_opa(lock_tile, LV_OPA_COVER, 0);
+        lock_show(lock_note, true);
+    }
+}
 
 static void lock_tick_cb(lv_timer_t *t)
 {
     (void)t;
-    time_t now = time(NULL);
-    struct tm *lt = localtime(&now);
-    char b[12];
+    if (!lvgl_shell_locked || !lock_scr || !be_lcd_active())
+        return;                     /* panel off: the wake repaint shows it */
+    lock_clock_refresh();
+    lock_media_refresh();
+}
 
-    if (!lt || !lock_time_l)
-        return;
-    snprintf(b, sizeof b, "%02d:%02d", lt->tm_hour, lt->tm_min);
-    lv_label_set_text(lock_time_l, b);
+/* whatever makes the lock screen go away also ends the lock: the swipe
+ * (shell_lock_hide), a full stack in shell_nav_push, a forced shell_nav_home */
+static void lock_delete_cb(lv_event_t *e)
+{
+    (void)e;
+    lock_art_free();                /* the lv_img dies with the screen */
+    lock_scr = NULL;
+    lock_date_l = lock_time_l = lock_ampm_l = NULL;
+    lock_card = lock_tile = lock_note = NULL;
+    lock_title_l = lock_sub_l = lock_bar = lock_el_l = lock_len_l = NULL;
+    if (lock_tm)
+    {
+        lv_timer_del(lock_tm);
+        lock_tm = NULL;
+    }
+    lvgl_shell_locked = 0;
 }
 
 /* called from the input layer once an upward swipe is recognised */
@@ -2493,33 +2778,132 @@ void shell_lock_hide(void)
         lv_timer_del(lock_tm);
         lock_tm = NULL;
     }
-    lock_time_l = NULL;
-    shell_nav_pop();
+    shell_nav_pop();                /* deferred: we are inside the input feed */
 }
 
 void shell_lock_show(void)
 {
-    lv_obj_t *scr = shell_screen_new();
-    lv_obj_t *h;
+    lv_obj_t *scr, *l;
 
-    lv_obj_set_style_bg_color(scr, lv_color_hex(0x070b14), 0);
+    /* the lock screen has to get onto the stack and be its top */
+    while (shell_nav_full())
+        shell_nav_pop_now();
+
+    scr = shell_screen_new();
+    lock_scr = scr;
+    lv_obj_set_style_bg_color(scr, lv_color_black(), 0);
     lv_obj_set_style_bg_opa(scr, LV_OPA_COVER, 0);
+    /* the wallpaper stays, dimmed like a phone's lock screen */
+    lv_obj_set_style_bg_img_recolor(scr, lv_color_black(), 0);
+    lv_obj_set_style_bg_img_recolor_opa(scr, th->lock_dim_opa, 0);
     lv_obj_add_flag(scr, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_clear_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_event_cb(scr, lock_delete_cb, LV_EVENT_DELETE, NULL);
 
-    lock_time_l = lv_label_create(scr);
-    lv_obj_set_style_text_font(lock_time_l, th->font_big, 0);
-    lv_obj_set_style_text_color(lock_time_l, lv_color_white(), 0);
-    lv_obj_align(lock_time_l, LV_ALIGN_CENTER, 0, -20);
+    l = lv_label_create(scr);
+    lv_obj_set_style_text_font(l, th->font_cjk, 0);
+    lv_obj_set_style_text_color(l, th->lock_fg_dim, 0);
+    lv_obj_align(l, LV_ALIGN_TOP_MID, 0, LOCK_DATE_Y);
+    lock_date_l = l;
 
-    h = lv_label_create(scr);
-    lv_label_set_text(h, str(LANG_N3_SWIPE_UNLOCK));
-    lv_obj_set_style_text_font(h, th->font_cjk, 0);
-    lv_obj_set_style_text_color(h, lv_color_hex(0x8899aa), 0);
-    lv_obj_align(h, LV_ALIGN_BOTTOM_MID, 0, -40);
+    l = lv_label_create(scr);
+    lv_obj_set_style_text_font(l, th->font_clock, 0);
+    lv_obj_set_style_text_color(l, th->lock_fg, 0);
+    lock_time_l = l;
+
+    l = lv_label_create(scr);
+    lv_obj_set_style_text_font(l, th->font_cjk, 0);
+    lv_obj_set_style_text_color(l, th->lock_fg_dim, 0);
+    lock_ampm_l = l;
+
+    /* now-playing card: white glass, readable on any wallpaper */
+    lock_card = ui_card(scr, LOCK_CARD_X, LOCK_CARD_Y, LOCK_CARD_W, LOCK_CARD_H,
+                        th->radius_big);
+    lv_obj_set_style_bg_color(lock_card, th->lock_glass, 0);
+    lv_obj_set_style_bg_grad_dir(lock_card, LV_GRAD_DIR_NONE, 0);
+    lv_obj_set_style_bg_opa(lock_card, th->lock_glass_opa, 0);
+    lv_obj_set_style_border_opa(lock_card, th->lock_border_opa, 0);
+    lv_obj_clear_flag(lock_card, LV_OBJ_FLAG_CLICKABLE);
+
+    /* cover, clipped to the rounded tile; the gradient note until it loads */
+    lock_tile = lv_obj_create(lock_card);
+    lv_obj_set_size(lock_tile, LOCK_ART_SIDE, LOCK_ART_SIDE);
+    lv_obj_set_pos(lock_tile, 16, 16);
+    lv_obj_set_style_radius(lock_tile, th->radius, 0);
+    lv_obj_set_style_bg_color(lock_tile, th->accent_blue, 0);
+    lv_obj_set_style_bg_grad_color(lock_tile, th->accent, 0);
+    lv_obj_set_style_bg_grad_dir(lock_tile, LV_GRAD_DIR_VER, 0);
+    lv_obj_set_style_bg_opa(lock_tile, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(lock_tile, 0, 0);
+    lv_obj_set_style_pad_all(lock_tile, 0, 0);
+    lv_obj_set_style_clip_corner(lock_tile, true, 0);
+    shell_style_shadow_off(lock_tile);
+    lv_obj_clear_flag(lock_tile, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+
+    l = lv_label_create(lock_tile);
+    lv_label_set_text(l, LV_SYMBOL_AUDIO);
+    lv_obj_set_style_text_font(l, th->font_big, 0);
+    lv_obj_set_style_text_color(l, lv_color_white(), 0);
+    lv_obj_set_style_text_opa(l, 150, 0);
+    lv_obj_center(l);
+    lock_note = l;
+
+    l = lv_label_create(lock_card);
+    lv_obj_set_pos(l, LOCK_TX, 15);
+    lv_obj_set_width(l, LOCK_TW);
+    lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
+    lv_obj_set_style_text_font(l, th->font_title, 0);
+    lv_obj_set_style_text_color(l, th->lock_fg, 0);
+    lock_title_l = l;
+
+    l = lv_label_create(lock_card);
+    lv_obj_set_pos(l, LOCK_TX, 43);
+    lv_obj_set_width(l, LOCK_TW);
+    lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
+    lv_obj_set_style_text_font(l, th->font_small, 0);
+    lv_obj_set_style_text_color(l, th->lock_fg_dim, 0);
+    lock_sub_l = l;
+
+    lock_bar = ui_progress_bar(lock_card, LOCK_TX, 76, LOCK_TW, 4, UI_BAR_SEEK);
+    lv_obj_set_style_bg_color(lock_bar, th->lock_fg, LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(lock_bar, th->lock_track_opa, LV_PART_MAIN);
+    lv_obj_clear_flag(lock_bar, LV_OBJ_FLAG_CLICKABLE);
+
+    l = lv_label_create(lock_card);
+    lv_obj_set_pos(l, LOCK_TX, 84);
+    lv_obj_set_style_text_font(l, th->font_small, 0);
+    lv_obj_set_style_text_color(l, th->lock_fg_dim, 0);
+    lock_el_l = l;
+
+    l = lv_label_create(lock_card);
+    lv_obj_set_pos(l, LOCK_TX, 84);
+    lv_obj_set_width(l, LOCK_TW);
+    lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_RIGHT, 0);
+    lv_obj_set_style_text_font(l, th->font_small, 0);
+    lv_obj_set_style_text_color(l, th->lock_fg_dim, 0);
+    lock_len_l = l;
+
+    l = lv_label_create(scr);
+    lv_label_set_text(l, str(LANG_N3_SWIPE_UNLOCK));
+    lv_obj_set_style_text_font(l, th->font_cjk, 0);
+    lv_obj_set_style_text_color(l, th->lock_fg_dim, 0);
+    lv_obj_align(l, LV_ALIGN_BOTTOM_MID, 0, -34);
+
+    l = lv_obj_create(scr);
+    lv_obj_set_size(l, 120, 5);
+    lv_obj_align(l, LV_ALIGN_BOTTOM_MID, 0, -12);
+    lv_obj_set_style_radius(l, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(l, th->lock_fg, 0);
+    lv_obj_set_style_bg_opa(l, th->lock_home_opa, 0);
+    lv_obj_set_style_border_width(l, 0, 0);
+    shell_style_shadow_off(l);
+    lv_obj_clear_flag(l, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+
+    lock_art_path[0] = lock_title[0] = lock_sub[0] = 0;
+    lock_clock_refresh();
+    lock_media_refresh();
 
     lvgl_shell_locked = 1;
-    lock_tick_cb(NULL);
     lock_tm = lv_timer_create(lock_tick_cb, 1000, NULL);
     shell_nav_push(scr);
 }

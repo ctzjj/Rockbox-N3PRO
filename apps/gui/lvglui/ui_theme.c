@@ -14,6 +14,7 @@ LV_FONT_DECLARE(notosans_sc_14);
 LV_FONT_DECLARE(notosans_sc_16);
 LV_FONT_DECLARE(notosans_sc_20);
 LV_FONT_DECLARE(notosans_sc_cn16);
+LV_FONT_DECLARE(notosans_clock72);
 
 static ui_theme_t theme;
 
@@ -106,6 +107,7 @@ __attribute__((weak)) void ui_theme_fill(ui_theme_t *t)
         t->chip_border_opa   = 80;
         t->bar_track_opa     = 80;
         t->kbd_card_opa      = 230;
+        t->lock_dim_opa      = 0;       /* the wallpaper is already black */
     }
     else
     {
@@ -186,7 +188,17 @@ __attribute__((weak)) void ui_theme_fill(ui_theme_t *t)
         t->chip_border_opa   = 120;
         t->bar_track_opa     = 70;
         t->kbd_card_opa      = 200;
+        t->lock_dim_opa      = 120;     /* black @ 47% over the wallpaper */
     }
+
+    /* lock screen: white on the dimmed wallpaper in both variants */
+    t->lock_fg          = lv_color_hex(0xffffff);
+    t->lock_fg_dim      = lv_color_hex(0xdde5f0);
+    t->lock_glass       = lv_color_hex(0xffffff);
+    t->lock_glass_opa   = 46;      /* white @ 18%: glass on any wallpaper */
+    t->lock_border_opa  = 76;      /* 1px white @ 30% hairline */
+    t->lock_track_opa   = 70;
+    t->lock_home_opa    = 180;
 
     /* geometry */
     t->radius       = 20;            /* big liquid-glass corners */
@@ -206,6 +218,7 @@ __attribute__((weak)) void ui_theme_fill(ui_theme_t *t)
     t->font_title  = &notosans_sc_20;
     t->font_mid    = &lv_font_montserrat_28;
     t->font_big    = &lv_font_montserrat_48;
+    t->font_clock  = &notosans_clock72;
 }
 
 void ui_theme_init(void)

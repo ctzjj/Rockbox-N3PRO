@@ -30,6 +30,10 @@
 
 static lv_indev_drv_t g_indev_pointer;
 static lv_indev_data_t g_last_touch;
+/* A control consumed the current touch: a slider whose value changed
+ * under the finger, a strip that scrolled.  Controls report it through
+ * lvgui_note_control_drag(); the back gesture is decided on the release. */
+static bool control_dragged;
 
 /* global edge-swipe-back: start within 48 px of a side edge and drag
  * 45 px towards the centre (horizontal dominant) to pop the stack */
@@ -45,6 +49,21 @@ static lv_indev_state_t edge_prev = LV_INDEV_STATE_RELEASED;
 
 extern int lvgl_shell_locked;
 extern void shell_lock_hide(void);
+
+void lvgui_note_control_drag(void)
+{
+    control_dragged = true;
+}
+
+/* The touch drove a control that runs right up to the screen edge (the
+ * EQ's slider knobs, its scrolling band strip): then it was that
+ * control's gesture, not "back".  Known on the release, before LVGL has
+ * processed it, because the control reported the change while the finger
+ * was still moving. */
+static bool control_took_gesture(void)
+{
+    return control_dragged;
+}
 
 void lvgui_input_feed(int button, intptr_t data)
 {
@@ -92,13 +111,13 @@ void lvgui_input_feed(int button, intptr_t data)
             edge_prev == LV_INDEV_STATE_RELEASED)
         {
             be_keyclick();
+            control_dragged = false;
             edge_armed = g_last_touch.point.x < EDGE_PX ||
                          g_last_touch.point.x > 360 - EDGE_PX;
             /* the pull-down belongs to the shell only: while a modal panel
-             * (equalizer, pickers, toast, the panel itself) sits on the top
+             * (equalizer, pickers, the panel itself - not a toast) sits
              * layer, the strip must stay with that panel's own widgets */
-            top_armed = g_last_touch.point.y < 40 &&
-                        lv_obj_get_child_cnt(lv_layer_top()) == 0;
+            top_armed = g_last_touch.point.y < 40 && !shell_modal_up();
             /* only a gesture that BEGAN with the panel open may close it */
             close_armed = lvgui_control_is_open();
             edge_start_x = g_last_touch.point.x;
@@ -147,7 +166,8 @@ void lvgui_input_feed(int button, intptr_t data)
             }
             else if (((edge_start_x < EDGE_PX && dx > SWIPE_PX) ||
                       (edge_start_x > 360 - EDGE_PX && dx < -SWIPE_PX)) &&
-                     (dx < 0 ? -dx : dx) > (dy < 0 ? -dy : dy))
+                     (dx < 0 ? -dx : dx) > (dy < 0 ? -dy : dy) &&
+                     !control_took_gesture())
             {
                 /* inside a menu job the swipe means "one menu level up":
                  * popping the screen instead would flash Home while the

@@ -19805,3 +19805,31 @@
     *: ""
   </voice>
 </phrase>
+<phrase>
+  id: LANG_N3_LOCK_DATE
+  desc: Lock screen date line: month name, day of month, weekday name
+  user: core
+  <source>
+    *: "%s %d, %s"
+  </source>
+  <dest>
+    *: "%s%d日 %s"
+  </dest>
+  <voice>
+    *: ""
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_N3_CONFIRM_EQ_RESET
+  desc: LVGL parametric EQ: confirm before restoring the default curve
+  user: core
+  <source>
+    *: "将均衡器重置为默认值？"
+  </source>
+  <dest>
+    *: "将均衡器重置为默认值？"
+  </dest>
+  <voice>
+    *: ""
+  </voice>
+</phrase>

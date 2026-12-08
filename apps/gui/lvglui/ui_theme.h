@@ -57,6 +57,11 @@ typedef struct
     lv_color_t border_white;   /* hairlines               (0xffffff) */
     lv_color_t row_icon_muted; /* file-browser misc icon  (0xb8c4dd) */
 
+    /* ---- lock screen: white on the dimmed wallpaper in both variants */
+    lv_color_t lock_fg;         /* clock, title            (0xffffff) */
+    lv_color_t lock_fg_dim;     /* date, artist, hint      (0xdde5f0) */
+    lv_color_t lock_glass;      /* now-playing card        (0xffffff) */
+
     /* ---- wallpaper --------------------------------------------------- */
     lv_color_t bd_grad_top;    /* backdrop gradient top   (0x6b7edc) */
     lv_color_t bd_grad_bot;    /* backdrop gradient bottom(0x4e54c4) */
@@ -85,6 +90,11 @@ typedef struct
     uint8_t chip_border_opa;   /* drawer chip border      (120) */
     uint8_t bar_track_opa;     /* slider groove           (50)  */
     uint8_t kbd_card_opa;      /* input card              (200) */
+    uint8_t lock_dim_opa;      /* lock wallpaper dimmer   (120/0) */
+    uint8_t lock_glass_opa;    /* lock now-playing card   (46)  */
+    uint8_t lock_border_opa;   /* lock card hairline      (76)  */
+    uint8_t lock_track_opa;    /* lock progress groove    (70)  */
+    uint8_t lock_home_opa;     /* lock home bar           (180) */
 
     /* ---- geometry ----------------------------------------------------- */
     lv_coord_t radius;         /* generic card corner     (20)  */
@@ -105,6 +115,7 @@ typedef struct
     const lv_font_t *font_symbol; /* montserrat_16        */
     const lv_font_t *font_mid;    /* montserrat_28        */
     const lv_font_t *font_big;    /* montserrat_48        */
+    const lv_font_t *font_clock;  /* lock clock, digits only */
 } ui_theme_t;
 
 extern const ui_theme_t *const th;

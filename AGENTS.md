@@ -499,6 +499,25 @@ adb shell "sync; reboot"                                # UMS gadget is up
 
 ---
 
+### Reading a crash on the device
+
+The LVGL build leaves no readable panic page; the record is the app's stderr
+(`/mnt/sd_0/rblog.txt`): `FATAL signal 11 ... pc=... sp=... addr=...` and a
+one-frame backtrace that says nothing. To find the caller, temporarily
+extend `sig_handler()` (firmware/target/hosted/system-hosted.c) to print
+`uc->uc_mcontext.gregs[31]` (ra) and the words above the saved sp that look
+like code addresses, deploy, reproduce, then symbolise them with
+`$HOME/rockbox-toolchain/bin/mipsel-rockbox-linux-gnu-addr2line -f -e
+build-n3pro/rockbox.elf` - the deployed rockbox.n3pro has no local symbols.
+Reading `/proc/<pid>/mem` over adb fails and there is no `sendevent`. Remove
+the diagnostic before committing.
+
+Trap that cost a day: a static array sized for one key too few (`g_btn_t[3]`
+behind four toggle keys in ui_control.c) wrote its press stamp over the next
+static, a timer pointer, and the panel then crashed on close deep inside
+LVGL (`lv_timer_del` is not NULL/stale safe). When a crash points into one
+of LVGL's lists, look for a neighbour write before blaming LVGL.
+
 ## Hardware notes (recovered from the stock firmware + kernel)
 
 - **SoC / OS**: Ingenic X1000, Linux 3.10.14, HiByOS.

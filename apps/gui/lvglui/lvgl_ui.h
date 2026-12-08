@@ -24,6 +24,9 @@ void shell_theme_refresh(void);
 /* a .lng was loaded: rebuild the screens that were built with old strings */
 void lvgui_lang_changed(void);
 bool shell_nav_full(void);
+/* a control whose value changed / scrolled under the finger calls this,
+ * so the side-edge swipe that carried it is not read as "back" */
+void lvgui_note_control_drag(void);
 void shell_statusbar_build(lv_obj_t *parent);
 void shell_header(lv_obj_t *scr, const char *title);
 void shell_obj_del_async(lv_obj_t *o);
@@ -149,6 +152,8 @@ void shell_toast(int ticks, const char *msg, const char *icon);
 /* clear any live toast (screen transitions do this automatically, matching
  * classic splash(0,...) being overwritten by the next screen draw) */
 void shell_toast_clear(void);
+/* a keyboard / yes-no / picker / editor is up (a toast does not count) */
+bool shell_modal_up(void);
 lv_obj_t *shell_glass_new(lv_obj_t *parent);
 void shell_soft_shadow(lv_obj_t *parent, lv_coord_t x, lv_coord_t y,
                        lv_coord_t w, lv_coord_t h, lv_coord_t radius,
