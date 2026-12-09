@@ -166,6 +166,13 @@
 #define UI_REMOTE_POSY              615 /* y position of remote lcd */
 #endif
 
+#elif defined(IRIVER_E150)
+#define UI_TITLE                    "iriver E150"
+#define UI_WIDTH                    345 /* width of GUI window */
+#define UI_HEIGHT                   647 /* height of GUI window */
+#define UI_LCD_POSX                 52
+#define UI_LCD_POSY                 47
+
 #elif defined(IRIVER_H10)
 #define UI_TITLE                    "iriver H10 20Gb"
 #define UI_WIDTH                    392 /* width of GUI window */
@@ -217,6 +224,24 @@
 #define UI_HEIGHT                   368 /* height of GUI window */
 #define UI_LCD_POSX                 58 /* x position of lcd */
 #define UI_LCD_POSY                 67 /* y position of lcd */
+
+#elif defined(CREATIVE_ZVM) || defined(CREATIVE_ZVM60GB)
+#ifdef CREATIVE_ZVM
+ #define UI_TITLE                    "Creative Zen Vision:M 30GB"
+#else
+ #define UI_TITLE                    "Creative Zen Vision:M 60GB"
+#endif
+#define UI_WIDTH                    383 /* width of GUI window */
+#define UI_HEIGHT                   643 /* height of GUI window */
+#define UI_LCD_POSX                 31 /* x position of lcd */
+#define UI_LCD_POSY                 62 /* y position of lcd */
+
+#elif defined(CREATIVE_ZV)
+#define UI_TITLE                    "Creative Zen Vision"
+#define UI_WIDTH                    1054 /* width of GUI window */
+#define UI_HEIGHT                   643 /* height of GUI window */
+#define UI_LCD_POSX                 129 /* x position of lcd */
+#define UI_LCD_POSY                 85 /* y position of lcd */
 
 #elif defined(SANSA_FUZEPLUS)
 #define UI_TITLE                    "Sansa Fuze+"
@@ -390,6 +415,13 @@
 #define UI_WIDTH                    LCD_WIDTH
 #define UI_HEIGHT                   LCD_HEIGHT
 
+#elif defined(SAMSUNG_YPCP3)
+#define UI_TITLE                    "Samsung YP-CP3"
+#define UI_WIDTH                    614 /* width of GUI window */
+#define UI_HEIGHT                   324 /* height of GUI window */
+#define UI_LCD_POSX                 40
+#define UI_LCD_POSY                 37
+
 #elif defined(SAMSUNG_YPR0)
 #define UI_TITLE                    "Samsung YP-R0"
 #define UI_WIDTH                    313 /* width of GUI window */
@@ -432,7 +464,7 @@
 #define UI_LCD_POSX                 78
 #define UI_LCD_POSY                 92
 
-#elif defined(AGPTEK_ROCKER)
+#elif defined(AGPTEK_ROCKER) || defined(AGPTEK_ROCKER_NATIVE)
 #define UI_TITLE                    "Agptek Rocker"
 #define UI_WIDTH                    186
 #define UI_HEIGHT                   380
@@ -488,7 +520,7 @@
 #define UI_LCD_POSX                 45
 #define UI_LCD_POSY                 50
 
-#elif defined(FIIO_M3K) || defined(FIIO_M3K_LINUX)
+#elif defined(FIIO_M3K)
 #define UI_TITLE                    "FiiO M3K"
 #define UI_WIDTH                    334 /* width of GUI window */
 #define UI_HEIGHT                   684 /* height of GUI window */
@@ -518,7 +550,7 @@
 #define UI_LCD_POSX                 79
 #define UI_LCD_POSY                 63
 
-#elif defined(HIBY_R1)
+#elif defined(HIBY_R1) || defined(HIBY_R1_NATIVE)
 #define UI_TITLE                    "Hiby R1"
 #define UI_WIDTH                    634
 #define UI_HEIGHT                   1016

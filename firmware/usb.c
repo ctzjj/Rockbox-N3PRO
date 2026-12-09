@@ -82,7 +82,7 @@ bool do_screendump_instead_of_usb = false;
 #if !defined(SIMULATOR) && !defined(USB_NONE)
 /* We assume that the USB cable is extracted */
 static int usb_state = USB_EXTRACTED;
-#if (CONFIG_STORAGE & STORAGE_MMC) && defined(USB_FULL_INIT) && !defined(HAVE_USBSTACK)
+#if CONFIG_STORAGE_HAS(MMC) && defined(USB_FULL_INIT) && !defined(HAVE_USBSTACK)
 static int usb_mmc_countdown = 0;
 #endif
 #if defined(HAVE_USB_POWER) || defined(HAVE_USB_ADB)
@@ -319,7 +319,7 @@ static inline void usb_stack_enable(bool enable)
 #ifdef HAVE_HOTSWAP
 static inline void usb_handle_hotswap(long id)
 {
-#if (CONFIG_STORAGE & STORAGE_MMC)
+#if CONFIG_STORAGE_HAS(MMC)
     switch(id)
     {
     case SYS_HOTSWAP_INSERTED:
@@ -335,7 +335,7 @@ static inline void usb_handle_hotswap(long id)
             usb_enable(true);  /* reenable only if still inserted */
         break;
     }
-#endif /* STORAGE_MMC */
+#endif /* CONFIG_STORAGE_HAS(MMC) */
     (void)id;
 }
 #endif /* HAVE_HOTSWAP */
@@ -435,6 +435,15 @@ static void NORETURN_ATTR usb_thread(void)
 
 #ifdef HAVE_USBSTACK
         case USB_NOTIFY_SET_ADDR:
+#ifdef USB_DETECT_BY_REQUEST
+            /* first sign of a host that addresses before anything else;
+             * the class drivers must be on before interfaces are assigned */
+            if(usb_state > USB_EXTRACTED) {
+                usb_state = USB_INSERTED;
+                usb_set_host_present(true);
+            }
+#endif
+            /* intentional fallthrough */
         case USB_NOTIFY_SET_CONFIG:
         case USB_NOTIFY_BUS_RESET:
         case USB_NOTIFY_CLASS_DRIVER:
@@ -508,6 +517,9 @@ static void NORETURN_ATTR usb_thread(void)
             if(usb_host_present && exclusive_storage_requested) {
                 usb_slave_mode(true);
                 exclusive_storage_enabled = true;
+#ifdef USB_ENABLE_STORAGE
+                usb_signal_class_notify(USB_DRIVER_MASS_STORAGE, 0);
+#endif
             }
             break;
             /* SYS_USB_CONNECTED_ACK */
@@ -537,7 +549,7 @@ static void NORETURN_ATTR usb_thread(void)
 #ifdef HAVE_HOTSWAP
         case SYS_HOTSWAP_INSERTED:
         case SYS_HOTSWAP_EXTRACTED:
-#if (CONFIG_STORAGE & STORAGE_MMC)
+#if CONFIG_STORAGE_HAS(MMC)
         case USB_REENABLE:
 #endif
             usb_handle_hotswap(ev.id);
@@ -709,7 +721,7 @@ static void usb_tick(void)
             }
         }
     }
-#if (CONFIG_STORAGE & STORAGE_MMC)
+#if CONFIG_STORAGE_HAS(MMC)
     if(usb_mmc_countdown > 0)
     {
         usb_mmc_countdown--;
@@ -866,10 +878,20 @@ bool usb_exclusive_storage(void)
 
 void usb_request_exclusive_storage(void)
 {
+    if(exclusive_storage_requested)
+        return;
+
     exclusive_storage_requested = true;
     usb_broadcast_seqnum += 1;
     usb_num_acks_to_expect = queue_broadcast(SYS_USB_CONNECTED, usb_broadcast_seqnum) - 1;
     DEBUGF("usb: waiting for %d acks...\n", usb_num_acks_to_expect);
+    if(usb_num_acks_to_expect == 0 && usb_host_present) {
+        usb_slave_mode(true);
+        exclusive_storage_enabled = true;
+#ifdef USB_ENABLE_STORAGE
+        usb_signal_class_notify(USB_DRIVER_MASS_STORAGE, 0);
+#endif
+    }
 }
 
 void usb_release_exclusive_storage(void)
@@ -879,6 +901,7 @@ void usb_release_exclusive_storage(void)
         return;
     }
     exclusive_storage_requested = false;
+    usb_num_acks_to_expect = 0;
 
     if(exclusive_storage_enabled) {
         usb_slave_mode(false);

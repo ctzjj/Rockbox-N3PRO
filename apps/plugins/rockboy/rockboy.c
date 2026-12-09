@@ -209,6 +209,16 @@ static void setoptions (void)
         options.SELECT  = BUTTON_SELECT;
         options.MENU    = BUTTON_MENU;
 
+#elif CONFIG_KEYPAD == CREATIVEZVM_PAD
+        options.UP      = BUTTON_UP;
+        options.DOWN    = BUTTON_DOWN;
+
+        options.A       = BUTTON_CUSTOM;
+        options.B       = BUTTON_PLAY;
+        options.START   = BUTTON_BACK;
+        options.SELECT  = BUTTON_SELECT;
+        options.MENU    = BUTTON_MENU;
+
 #elif CONFIG_KEYPAD == CREATIVE_ZENXFI3_PAD
         options.UP      = BUTTON_UP;
         options.DOWN    = BUTTON_DOWN;
@@ -382,7 +392,7 @@ static void setoptions (void)
 #elif CONFIG_KEYPAD == CREATIVE_ZENXFI2_PAD
         options.MENU    = BUTTON_POWER;
 
-#elif CONFIG_KEYPAD == AGPTEK_ROCKER_PAD
+#elif (CONFIG_KEYPAD == AGPTEK_ROCKER_PAD) || (CONFIG_KEYPAD == IRIVER_E150_PAD)
         options.UP     = BUTTON_UP;
         options.DOWN   = BUTTON_DOWN;
         options.LEFT   = BUTTON_LEFT;
@@ -405,16 +415,6 @@ static void setoptions (void)
         options.MENU    = BUTTON_POWER;
 
 #elif CONFIG_KEYPAD == XDUOO_X3II_PAD || CONFIG_KEYPAD == XDUOO_X20_PAD
-        options.UP      = BUTTON_PREV;
-        options.DOWN    = BUTTON_NEXT;
-
-        options.A       = BUTTON_HOME;
-        options.B       = BUTTON_OPTION;
-        options.START   = BUTTON_VOL_DOWN;
-        options.SELECT  = BUTTON_VOL_UP;
-        options.MENU    = BUTTON_POWER;
-
-#elif CONFIG_KEYPAD == FIIO_M3K_LINUX_PAD
         options.UP      = BUTTON_PREV;
         options.DOWN    = BUTTON_NEXT;
 
@@ -505,6 +505,18 @@ static void setoptions (void)
         options.START  = BUTTON_START;
         options.SELECT = BUTTON_SELECT;
         options.MENU   = BUTTON_POWER;
+
+#elif CONFIG_KEYPAD == PSP_PAD
+        options.UP     = BUTTON_UP;
+        options.DOWN   = BUTTON_DOWN;
+        options.LEFT   = BUTTON_LEFT;
+        options.RIGHT  = BUTTON_RIGHT;
+
+        options.A      = BUTTON_SELECT;
+        options.B      = BUTTON_BACK;
+        options.START  = BUTTON_POWER;
+        options.SELECT = BUTTON_USER;
+        options.MENU   = BUTTON_MENU;
 
 #else
 #error No Keymap Defined!

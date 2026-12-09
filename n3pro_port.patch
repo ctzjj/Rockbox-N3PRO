@@ -1,4 +1,4 @@
-# rockbox-base: 98a55f623b13c7a06db76c52bd2ac05867dd4bd1
+# rockbox-base: 82361230bd8d5205e0fb9b0140fb3d2cfe86e203
 diff --git a/.gitmodules b/.gitmodules
 new file mode 100644
 index 0000000000..3d76e22671
@@ -9,7 +9,7 @@ index 0000000000..3d76e22671
 +	path = lib/lvgl
 +	url = https://github.com/lvgl/lvgl.git
 diff --git a/apps/SOURCES b/apps/SOURCES
-index f81261f766..437e7d0744 100644
+index b41527fed1..752ea9383b 100644
 --- a/apps/SOURCES
 +++ b/apps/SOURCES
 @@ -5,7 +5,6 @@ action.c
@@ -134,7 +134,7 @@ index f81261f766..437e7d0744 100644
  
  #if (LCD_DEPTH > 1) || (defined(HAVE_REMOTE_LCD) && (LCD_REMOTE_DEPTH > 1))
  gui/backdrop.c
-@@ -148,7 +182,7 @@ gui/color_picker.c
+@@ -150,7 +184,7 @@ gui/color_picker.c
  recorder/recording.c
  #endif
  
@@ -143,7 +143,7 @@ index f81261f766..437e7d0744 100644
  radio/radio.c
  radio/presets.c
  radio/radio_skin.c
-@@ -180,6 +214,9 @@ gui/usb_screen.c
+@@ -182,6 +216,9 @@ gui/usb_screen.c
  #endif
  #ifdef HAVE_TAGCACHE
  tagcache.c
@@ -153,15 +153,17 @@ index f81261f766..437e7d0744 100644
  #endif
  #ifdef HAVE_TOUCHSCREEN
  keymaps/keymap-touchscreen.c
-@@ -306,4 +343,6 @@ keymaps/keymap-3ds.c
+@@ -310,6 +347,8 @@ keymaps/keymap-3ds.c
  keymaps/keymap-hibyr3proii.c
  #elif CONFIG_KEYPAD == HIDIZS_AP80MAX_PAD
  keymaps/keymap-hidizsap80max.c
 +#elif CONFIG_KEYPAD == CAYIN_N3PRO_PAD
 +keymaps/keymap-n3pro.c
- #endif
+ #elif CONFIG_KEYPAD == PSP_PAD
+ keymaps/keymap-psp.c
+ #elif CONFIG_KEYPAD == IRIVER_E150_PAD
 diff --git a/apps/action.c b/apps/action.c
-index a9029457f8..fc8917d42e 100644
+index 396191eb02..01b5edc766 100644
 --- a/apps/action.c
 +++ b/apps/action.c
 @@ -326,6 +326,21 @@ static inline bool action_poll_button(action_last_t *last, action_cur_t *cur)
@@ -186,7 +188,7 @@ index a9029457f8..fc8917d42e 100644
     /* ********************************************************
      * Can return button immediately, sys_event & multimedia
      * button presses don't use the action system, Data from
-@@ -937,7 +952,7 @@ static inline void do_softlock(action_last_t *last, action_cur_t *cur)
+@@ -939,7 +954,7 @@ static inline void do_softlock(action_last_t *last, action_cur_t *cur)
  
      if (notify_user)
      {
@@ -196,7 +198,7 @@ index a9029457f8..fc8917d42e 100644
  #endif
          action_handle_backlight(true, false);
 diff --git a/apps/bitmaps/native/SOURCES b/apps/bitmaps/native/SOURCES
-index 9812851388..1411aca776 100644
+index 5fab111327..1d0d423019 100644
 --- a/apps/bitmaps/native/SOURCES
 +++ b/apps/bitmaps/native/SOURCES
 @@ -46,7 +46,7 @@ toolsicon.130x130x16.bmp
@@ -989,10 +991,10 @@ index 0000000000..c5de685ddd
 +
 +#endif /* __BLUETOOTH_H__ */
 diff --git a/apps/bookmark.c b/apps/bookmark.c
-index a8a0961c8a..02577b6d04 100644
+index c67dc7f019..7cb66c0580 100644
 --- a/apps/bookmark.c
 +++ b/apps/bookmark.c
-@@ -968,10 +968,98 @@ static bool delete_bookmark(const char* bookmark_file_name, int bookmark_id)
+@@ -970,10 +970,98 @@ static bool delete_bookmark(const char* bookmark_file_name, int bookmark_id)
  /*                                                                         */
  /* *selected_bookmark will point to bookmark if selected, or will be NULL  */
  /* ----------------------------------------------------------------------- */
@@ -1092,10 +1094,10 @@ index a8a0961c8a..02577b6d04 100644
      struct gui_synclist list;
      int item = 0;
 diff --git a/apps/cuesheet.c b/apps/cuesheet.c
-index 9b27c410dd..40ea7e5d27 100644
+index 07d56909db..a59aae86bd 100644
 --- a/apps/cuesheet.c
 +++ b/apps/cuesheet.c
-@@ -487,6 +487,40 @@ void browse_cuesheet(struct cuesheet *cue)
+@@ -617,6 +617,40 @@ void browse_cuesheet(struct cuesheet *cue)
      if ((unsigned) len > sizeof(title))
          title[sizeof(title) - 2] = '~'; /* give indication of truncation */
  
@@ -1137,10 +1139,10 @@ index 9b27c410dd..40ea7e5d27 100644
      gui_synclist_set_nb_items(&lists, 2*cue->track_count);
      gui_synclist_set_title(&lists, title, 0);
 diff --git a/apps/debug_menu.c b/apps/debug_menu.c
-index 95e744f160..16823c1279 100644
+index 3f87d86ab4..d13f497fe7 100644
 --- a/apps/debug_menu.c
 +++ b/apps/debug_menu.c
-@@ -934,9 +934,92 @@ static bool tsc2100_debug(void)
+@@ -941,9 +941,92 @@ static bool tsc2100_debug(void)
  #define BAT_YSPACE    (LCD_HEIGHT - BAT_TSPACE)
  
  
@@ -1233,16 +1235,18 @@ index 95e744f160..16823c1279 100644
      unsigned short *power_history = device_battery_tables.history;
      int view = 0;
      int i, x, y, z, y1, y2, grid, graph;
-@@ -2905,7 +2988,9 @@ static const struct {
+@@ -3055,8 +3138,10 @@ static const struct {
  #ifndef APPLICATION
          { "Screendump", dbg_screendump },
  #endif
 +#ifndef HAVE_LVGL_UI
          { "Skin Engine RAM usage", dbg_skin_engine },
+-#if ((CONFIG_PLATFORM & PLATFORM_NATIVE) || defined(SONY_NWZ_LINUX) || defined(HIBY_LINUX)) && !defined(SIMULATOR)
 +#endif
- #if ((CONFIG_PLATFORM & PLATFORM_NATIVE) || defined(SONY_NWZ_LINUX) || defined(HIBY_LINUX) || defined(FIIO_M3K_LINUX)) && !defined(SIMULATOR)
++#if ((CONFIG_PLATFORM & PLATFORM_NATIVE) || defined(SONY_NWZ_LINUX) || defined(HIBY_LINUX) || defined(FIIO_M3K_LINUX)) && !defined(SIMULATOR)
          { "View HW info", dbg_hw_info },
  #endif
+ #if (CONFIG_PLATFORM & PLATFORM_NATIVE) && defined(CONFIG_NAND) \
 diff --git a/apps/dlna/SOURCES b/apps/dlna/SOURCES
 new file mode 100644
 index 0000000000..051b32c3d0
@@ -1800,10 +1804,10 @@ index 0000000000..f3ae2556e6
 +		$(CC) $(CFLAGS) $(DLNAWARN) -c $< -o $@
 diff --git a/apps/dlna/dlna_jpeg_mem.c b/apps/dlna/dlna_jpeg_mem.c
 new file mode 100644
-index 0000000000..a90c01eeb6
+index 0000000000..88c9b84d70
 --- /dev/null
 +++ b/apps/dlna/dlna_jpeg_mem.c
-@@ -0,0 +1,10 @@
+@@ -0,0 +1,12 @@
 +/* Second instantiation of the core JPEG decoder, built with
 + * JPEG_FROM_MEM so DLNA album art can be decoded straight from RAM.
 + */
@@ -1812,6 +1816,8 @@ index 0000000000..a90c01eeb6
 +
 +#define JPEG_FROM_MEM
 +#define JPEG_DECODE_OVERHEAD dlna_jpeg_overhead_local
++/* the same constant since upstream renamed it */
++#define JPEG_DECODE_MIN_OVERHEAD dlna_jpeg_min_overhead_local
 +
 +#include "../recorder/jpeg_load.c"
 diff --git a/apps/dlna/dlna_output.c b/apps/dlna/dlna_output.c
@@ -10824,10 +10830,10 @@ index 0000000000..aa6a5627fc
 +
 +#endif /* _XMLESCAPE_H */
 diff --git a/apps/filetree.c b/apps/filetree.c
-index cbf2423ea0..b18c026c11 100644
+index dc877f2d30..6e22a70517 100644
 --- a/apps/filetree.c
 +++ b/apps/filetree.c
-@@ -912,3 +912,49 @@ int ft_exit(struct tree_context* c)
+@@ -927,3 +927,49 @@ int ft_exit(struct tree_context* c)
  
      return rc;
  }
@@ -10878,7 +10884,7 @@ index cbf2423ea0..b18c026c11 100644
 +}
 +#endif
 diff --git a/apps/filetypes.c b/apps/filetypes.c
-index 5578026bbf..85d66be1c9 100644
+index 91f55e70ee..6ec75e7ab2 100644
 --- a/apps/filetypes.c
 +++ b/apps/filetypes.c
 @@ -18,6 +18,7 @@
@@ -10901,7 +10907,7 @@ index 5578026bbf..85d66be1c9 100644
  /*#define LOGF_ENABLE*/
  #include "logf.h"
  
-@@ -679,6 +685,20 @@ char* filetype_get_viewer(char *buffer, size_t buffer_len, const char* current_f
+@@ -691,6 +697,20 @@ char* filetype_get_viewer(char *buffer, size_t buffer_len, const char* current_f
      info.get_icon = global_settings.show_icons?openwith_get_icon:NULL;
      info.get_talk = openwith_get_talk;
  
@@ -553496,10 +553502,10 @@ index 0000000000..ee9d946a26
 +#endif /* HAVE_LVGL_UI */
 diff --git a/apps/gui/lvglui/ui_shell.c b/apps/gui/lvglui/ui_shell.c
 new file mode 100644
-index 0000000000..4f8c8334a0
+index 0000000000..bfd5cd6444
 --- /dev/null
 +++ b/apps/gui/lvglui/ui_shell.c
-@@ -0,0 +1,3242 @@
+@@ -0,0 +1,3253 @@
 +/***************************************************************************
 + *             __________               __   ___.
 + *   Open      \______   \ ____   ____ |  | _\_ |__   ____  _______  ___
@@ -555558,9 +555564,20 @@ index 0000000000..4f8c8334a0
 + * lingered (the main menu, the settings screens). */
 +bool shell_modal_up(void)
 +{
-+    uint32_t n = lv_obj_get_child_cnt(lv_layer_top());
++    lv_obj_t *top = lv_layer_top();
++    uint32_t n = lv_obj_get_child_cnt(top);
 +
-+    return n > (g_splash ? 1u : 0u);
++    for (uint32_t i = 0; i < n; i++)
++    {
++        lv_obj_t *c = lv_obj_get_child(top, (int32_t)i);
++
++        /* the keyboard and the yes/no dialog are built once and only hidden
++         * when they close (deleting widgets under a finger is not safe in
++         * LVGL): hidden, they take no input and must not block the strip */
++        if (c != g_splash && !lv_obj_has_flag(c, LV_OBJ_FLAG_HIDDEN))
++            return true;
++    }
++    return false;
 +}
 +
 +void shell_toast(int ticks, const char *msg, const char *icon)
@@ -561206,10 +561223,10 @@ index 94460222ad..0000000000
 -#endif
 diff --git a/apps/gui/skin_engine/skin_display.c b/apps/gui/skin_engine/skin_display.c
 deleted file mode 100644
-index a7c023d667..0000000000
+index 28a6e52c54..0000000000
 --- a/apps/gui/skin_engine/skin_display.c
 +++ /dev/null
-@@ -1,790 +0,0 @@
+@@ -1,886 +0,0 @@
 -/***************************************************************************
 - *             __________               __   ___.
 - *   Open      \______   \ ____   ____ |  | _\_ |__   _______  ___
@@ -561382,6 +561399,34 @@ index a7c023d667..0000000000
 -
 -#endif
 -
+-/* A peak meter bar with the hold option: the level falls back by the peak
+- * release rate - pixels per tick, here of a bar of the given size - and
+- * the highest recent level is held for the peak hold time. */
+-static unsigned long peak_bar_hold(struct progressbar *pb, unsigned long end,
+-                                   int size)
+-{
+-    int release, hold_ticks;
+-    long delta = current_tick - pb->last_tick;
+-    int level = end;
+-
+-    peak_meter_get_times(&release, &hold_ticks);
+-    pb->last_tick = current_tick;
+-    if (size <= 0)
+-        size = 1;
+-    if (delta >= 0 && delta < HZ)
+-        level = MAX(level, pb->level - delta * release * MAX_PEAK / size);
+-    pb->level = level;
+-
+-    if (TIME_AFTER(current_tick, pb->hold_tick))
+-        pb->hold_pos = 0;
+-    if (level > pb->hold_pos)
+-    {
+-        pb->hold_pos = level;
+-        pb->hold_tick = current_tick + hold_ticks;
+-    }
+-    return level;
+-}
+-
 -void draw_progressbar(struct gui_wps *gwps, struct skin_viewport* skin_viewport,
 -                      int line, struct progressbar *pb)
 -{
@@ -561442,6 +561487,8 @@ index a7c023d667..0000000000
 -        val = pb->type == SKIN_TOKEN_PEAKMETER_LEFTBAR ? left : right;
 -        length = MAX_PEAK;
 -        end = peak_meter_scale_value(val, length);
+-        if (pb->hold)
+-            end = peak_bar_hold(pb, end, pb->horizontal ? width : height);
 -    }
 -    else if (pb->type == SKIN_TOKEN_PLAYLIST_PERCENTBAR)
 -    {
@@ -561555,6 +561602,59 @@ index a7c023d667..0000000000
 -        else
 -            gui_scrollbar_draw(display, x, y, width, height,
 -                               length, 0, end, flags);
+-    }
+-
+-    /* the held peak of a peak meter bar: a block hold_size pixels thick
+-     * ending at the held level, cut from the fill image if the bar has one,
+-     * so that a bar drawn as LED segments holds a segment */
+-    if (pb->hold && pb->hold_pos > 0 &&
+-        (pb->type == SKIN_TOKEN_PEAKMETER_LEFTBAR ||
+-         pb->type == SKIN_TOKEN_PEAKMETER_RIGHTBAR))
+-    {
+-        struct gui_img *img = pb->nobar ? NULL :
+-                        SKINOFFSETTOPTR(get_skin_buffer(gwps->data), pb->image);
+-        int hx = x, hy = y, hw = width, hh = height;
+-        int len, pos, off, size = pb->hold_size;
+-
+-        if (!img && !(flags&BORDER_NOFILL))
+-        {
+-            /* inside the frame, like the bar */
+-            hx++; hy++; hw -= 2; hh -= 2;
+-        }
+-        len = (flags&HORIZONTAL) ? hw : hh;
+-        pos = len * pb->hold_pos / MAX_PEAK;
+-        off = pos - size;
+-        if (off < 0)
+-        {
+-            size += off;
+-            off = 0;
+-        }
+-        if (flags&INVERTFILL)
+-            off = len - pos;
+-
+-        if (flags&HORIZONTAL)
+-        {
+-            hx += off;
+-            hw = size;
+-        }
+-        else
+-        {
+-            hy += off;
+-            hh = size;
+-        }
+-
+-        if (img)
+-        {
+-            /* the image maps onto the bar 1:1, as in the bar itself */
+-            int bx = hx - x, by = hy - y;
+-            img->bm.data = core_get_data(img->buflib_handle);
+-            hw = MIN(hw, img->bm.width - bx);
+-            hh = MIN(hh, img->bm.height - by);
+-            if (hw > 0 && hh > 0)
+-                display->bmp_part(&img->bm, bx, by, hx, hy, hw, hh);
+-        }
+-        else if (hw > 0 && hh > 0)
+-            display->fillrect(hx, hy, hw, hh);
 -    }
 -
 -    if (SKINOFFSETTOPTR(get_skin_buffer(gwps->data), pb->slider))
@@ -561889,13 +561989,26 @@ index a7c023d667..0000000000
 -   Call with clear = true to clear the bitmap instead of drawing it. */
 -void draw_album_art(struct gui_wps *gwps, int handle_id, bool clear)
 -{
--    if (!gwps || !gwps->data || !gwps->display || handle_id < 0)
+-    if (!gwps || !gwps->data || !gwps->display)
 -        return;
 -
 -    struct wps_data *data = gwps->data;
 -    struct skin_albumart *aa = SKINOFFSETTOPTR(get_skin_buffer(data), data->albumart);
 -
 -    if (!aa)
+-        return;
+-
+-    /* What is on screen may be another track's art, and the playing track
+-       may have none, so clear the whole box when its size is known */
+-    if (clear && aa->width > 0 && aa->height > 0)
+-    {
+-        gwps->display->set_drawmode(DRMODE_SOLID|DRMODE_INVERSEVID);
+-        gwps->display->fillrect(aa->x, aa->y, aa->width, aa->height);
+-        gwps->display->set_drawmode(DRMODE_SOLID);
+-        return;
+-    }
+-
+-    if (handle_id < 0)
 -        return;
 -
 -    struct bitmap *bmp;
@@ -562002,10 +562115,10 @@ index a7c023d667..0000000000
 -}
 diff --git a/apps/gui/skin_engine/skin_engine.c b/apps/gui/skin_engine/skin_engine.c
 deleted file mode 100644
-index e382fb65c0..0000000000
+index aeb8ce66be..0000000000
 --- a/apps/gui/skin_engine/skin_engine.c
 +++ /dev/null
-@@ -1,402 +0,0 @@
+@@ -1,445 +0,0 @@
 -/***************************************************************************
 - *             __________               __   ___.
 - *   Open      \______   \ ____   ____ |  | _\_ |__   _______  ___
@@ -562075,6 +562188,10 @@ index e382fb65c0..0000000000
 -    [WPS] =  SKH(dummy_process, wps_default_skin, true),
 -#if CONFIG_TUNER
 -    [FM_SCREEN] = SKH(dummy_process, default_radio_skin, false),
+-#endif
+-#ifdef HAVE_RECORDING
+-    /* no default: without a skin file the recording screen draws itself */
+-    [RECORDING_SCREEN] = SKH(dummy_process, NULL, false),
 -#endif
 -};
 -
@@ -562289,6 +562406,22 @@ index e382fb65c0..0000000000
 -            }
 -            break;
 -#endif
+-#ifdef HAVE_RECORDING
+-        case RECORDING_SCREEN:
+-#if defined(HAVE_REMOTE_LCD) && NB_SCREENS > 1
+-            if (screen == SCREEN_REMOTE)
+-            {
+-                setting = global_settings.rwrs_file;
+-                ext = "rwrs";
+-            }
+-            else
+-#endif
+-            {
+-                setting = global_settings.wrs_file;
+-                ext = "wrs";
+-            }
+-            break;
+-#endif
 -        default:
 -            return NULL;
 -    }
@@ -562315,6 +562448,29 @@ index e382fb65c0..0000000000
 -        cpu_boost(false);
 -    }
 -    return &skins[skin][screen].gui_wps;
+-}
+-
+-bool skin_has_file(enum skinnable_screens skin, enum screen_type screen)
+-{
+-    struct gui_skin *s = &skins[skin][screen];
+-
+-    return s->data.wps_loaded && !s->failsafe_loaded;
+-}
+-
+-struct viewport *skin_get_info_vp(enum skinnable_screens skin,
+-                                  enum screen_type screen)
+-{
+-    struct wps_data *data = &skins[skin][screen].data;
+-    struct skin_viewport *vp;
+-
+-    if (!data->wps_loaded)
+-        return NULL;
+-    vp = skin_find_item(VP_DEFAULT_LABEL_STRING, SKIN_FIND_UIVP, data);
+-    if (!vp)
+-        return NULL;
+-    if (vp->parsed_fontid == 1)
+-        vp->vp.font = screens[screen].getuifont();
+-    return &vp->vp;
 -}
 -
 -/* This is called to find out if we the screen needs a full update.
@@ -562410,10 +562566,10 @@ index e382fb65c0..0000000000
 -}
 diff --git a/apps/gui/skin_engine/skin_parser.c b/apps/gui/skin_engine/skin_parser.c
 deleted file mode 100644
-index 8957d9ae49..0000000000
+index 0af681d1e5..0000000000
 --- a/apps/gui/skin_engine/skin_parser.c
 +++ /dev/null
-@@ -1,2761 +0,0 @@
+@@ -1,2802 +0,0 @@
 -/***************************************************************************
 - *             __________               __   ___.
 - *   Open      \______   \ ____   ____ |  | _\_ |__   _______  ___
@@ -563012,6 +563168,9 @@ index 8957d9ae49..0000000000
 -        cfg->tile = true;
 -    token->value.data = PTRTOSKINOFFSET(skin_buffer, (void*)cfg);
 -#endif
+-    (void)element;
+-    (void)token;
+-    (void)wps_data;
 -    return 0;
 -}
 -
@@ -563394,7 +563553,9 @@ index 8957d9ae49..0000000000
 -    struct viewport *vp = &curr_vp->vp;
 -    struct skin_tag_parameter *param = get_param(element, 0);
 -    int curr_param = 0;
+-#ifndef __PCTOOL__
 -    int setting_offset = 0;
+-#endif
 -    char *image_filename = NULL;
 -#ifdef HAVE_TOUCHSCREEN
 -    bool suppress_touchregion = false;
@@ -563414,6 +563575,10 @@ index 8957d9ae49..0000000000
 -    pb->nofill = false;
 -    pb->noborder = false;
 -    pb->nobar = false;
+-    pb->hold = false;
+-    pb->hold_size = 1;
+-    pb->level = pb->hold_pos = 0;
+-    pb->last_tick = pb->hold_tick = 0;
 -    pb->image = PTRTOSKINOFFSET(skin_buffer, NULL);
 -    pb->slider = PTRTOSKINOFFSET(skin_buffer, NULL);
 -    pb->backdrop = PTRTOSKINOFFSET(skin_buffer, NULL);
@@ -563499,14 +563664,16 @@ index 8957d9ae49..0000000000
 -    {
 -        eINVERT = 0, eNOFILL, eNOBORDER, eNOBAR, eSLIDER, eIMAGE,
 -        eBACKDROP, eVERTICAL, eHORIZONTAL, eNOTOUCH, eSETTING, eSETTING_OFFSET,
--        e_PB_TAG_COUNT
+-        eHOLD, e_PB_TAG_COUNT
 -    };
 -
 -    static const char *pb_options[e_PB_TAG_COUNT + 1] = {[eINVERT] = "invert",
 -                 [eNOFILL] = "nofill", [eNOBORDER] = "noborder", [eNOBAR] = "nobar",
 -                 [eSLIDER] = "slider", [eIMAGE] = "image", [eBACKDROP] = "backdrop",
 -                 [eVERTICAL] = "vertical", [eHORIZONTAL] = "horizontal",
--                 [eNOTOUCH] = "notouch", [eSETTING] = "setting", [eSETTING_OFFSET] = "soffset", [e_PB_TAG_COUNT] = NULL};
+-                 [eNOTOUCH] = "notouch", [eSETTING] = "setting",
+-                 [eSETTING_OFFSET] = "soffset", [eHOLD] = "hold",
+-                 [e_PB_TAG_COUNT] = NULL};
 -    int pb_op;
 -
 -    while (curr_param < element->params_count)
@@ -563524,6 +563691,32 @@ index 8957d9ae49..0000000000
 -            pb->noborder = true;
 -        else if (pb_op == eNOBAR)
 -            pb->nobar = true;
+-        else if (pb_op == eHOLD)
+-        {
+-            pb->hold = true;
+-            /* optional: the thickness of the held peak */
+-            if (curr_param+1 < element->params_count)
+-            {
+-                struct skin_tag_parameter *next = param + 1;
+-                int size = -1;
+-                if (next->type == INTEGER)
+-                    size = next->data.number;
+-                else if (next->type == STRING)
+-                {
+-                    text = SKINOFFSETTOPTR(skin_buffer, next->data.text);
+-                    if (isdigit(*text))
+-                        size = atoi(text);
+-                }
+-                if (size >= 0)
+-                {
+-                    if (size == 0)
+-                        return WPS_ERROR_INVALID_PARAM;
+-                    pb->hold_size = size;
+-                    curr_param++;
+-                    param++;
+-                }
+-            }
+-        }
 -        else if (pb_op == eSLIDER)
 -        {
 -            if (curr_param+1 < element->params_count)
@@ -563591,7 +563784,9 @@ index 8957d9ae49..0000000000
 -            {
 -                curr_param++;
 -                param++;
+-#ifndef __PCTOOL__
 -                setting_offset = param->data.number;
+-#endif
 -            }
 -        }
 -        else if (token->type == SKIN_TOKEN_SETTING && pb_op == eSETTING)
@@ -563638,7 +563833,9 @@ index 8957d9ae49..0000000000
 -            img->display = -1;
 -            img->using_preloaded_icons = false;
 -            img->buflib_handle = -1;
+-            img->is_9_segment = false;
 -            img->loaded = false;
+-            img->dither = false;
 -            struct skin_token_list *item = new_skin_token_list_item(NULL, img);
 -            if (!item)
 -                return WPS_ERROR_INVALID_PARAM;
@@ -565177,10 +565374,10 @@ index 8957d9ae49..0000000000
 -}
 diff --git a/apps/gui/skin_engine/skin_render.c b/apps/gui/skin_engine/skin_render.c
 deleted file mode 100644
-index 5c731e0676..0000000000
+index b96c47be14..0000000000
 --- a/apps/gui/skin_engine/skin_render.c
 +++ /dev/null
-@@ -1,1031 +0,0 @@
+@@ -1,1038 +0,0 @@
 -/***************************************************************************
 - *             __________               __   ___.
 - *   Open      \______   \ ____   ____ |  | _\_ |__   _______  ___
@@ -565256,6 +565453,11 @@ index 5c731e0676..0000000000
 -};
 -
 -extern void sb_set_info_vp(enum screen_type screen, OFFSETTYPE(char*) label);
+-
+-/* True during a full refresh. The screen has been cleared, so every
+-   conditional must draw its branch again, not only the ones whose value
+-   changed since the last refresh. */
+-static bool full_refresh;
 -
 -typedef bool (*skin_render_func)(struct skin_element* alternator, struct skin_draw_info *info);
 -bool skin_render_alternator(struct skin_element* alternator, struct skin_draw_info *info);
@@ -565737,7 +565939,7 @@ index 5c731e0676..0000000000
 -                else if (se_child->type == LINE)
 -                    func = skin_render_line;
 -
--                if (value != last_value)
+-                if (value != last_value || full_refresh)
 -                {
 -                    info->refresh_type = SKIN_REFRESH_ALL;
 -                    info->force_redraw = true;
@@ -566060,6 +566262,7 @@ index 5c731e0676..0000000000
 -        !strcmp(label,VP_DEFAULT_LABEL_STRING))
 -        refresh_mode = 0;
 -
+-    full_refresh = (old_refresh_mode&SKIN_REFRESH_ALL) == SKIN_REFRESH_ALL;
 -    for (viewport = SKINOFFSETTOPTR(skin_buffer, data->tree);
 -         viewport;
 -         viewport = SKINOFFSETTOPTR(skin_buffer, viewport->next))
@@ -566121,6 +566324,7 @@ index 5c731e0676..0000000000
 -         * to redraw itself */
 -        send_event(GUI_EVENT_NEED_UI_UPDATE, NULL);
 -    }
+-    full_refresh = false;
 -    /* Restore the default viewport */
 -    display->set_viewport_ex(NULL, VP_FLAG_VP_SET_CLEAN);
 -}
@@ -566214,10 +566418,10 @@ index 5c731e0676..0000000000
 -}
 diff --git a/apps/gui/skin_engine/skin_tokens.c b/apps/gui/skin_engine/skin_tokens.c
 deleted file mode 100644
-index ecf2a9a4fc..0000000000
+index edc3cf2e41..0000000000
 --- a/apps/gui/skin_engine/skin_tokens.c
 +++ /dev/null
-@@ -1,2016 +0,0 @@
+@@ -1,2085 +0,0 @@
 -/***************************************************************************
 - *             __________               __   ___.
 - *   Open      \______   \ ____   ____ |  | _\_ |__   _______  ___
@@ -566293,7 +566497,7 @@ index ecf2a9a4fc..0000000000
 -#include "option_select.h"
 -#include "wps.h"
 -
--#if (CONFIG_STORAGE & STORAGE_ATA)
+-#if CONFIG_STORAGE_HAS(ATA)
 -#include "ata.h" /* ata_disk_isssd() */
 -#endif
 -
@@ -566394,10 +566598,10 @@ index ecf2a9a4fc..0000000000
 -                                  int offset_tracks, char *buf, int buf_size)
 -{
 -    struct cuesheet *cue = id3?id3->cuesheet:NULL;
--    if (!cue || !cue->curr_track)
+-    if (!cue)
 -        return NULL;
 -
--    struct cue_track_info *track = cue->curr_track;
+-    struct cue_track_info *track = &cue->tracks[cue->curr_track_idx];
 -    if (offset_tracks)
 -    {
 -        if (cue->curr_track_idx+offset_tracks < cue->track_count)
@@ -566405,18 +566609,25 @@ index ecf2a9a4fc..0000000000
 -        else
 -            return NULL;
 -    }
+-
+-    uint16_t str;
 -    switch (token->type)
 -    {
 -        case SKIN_TOKEN_METADATA_ARTIST:
--            return *track->performer ? track->performer : NULL;
+-            str = track->performer;
+-            break;
 -        case SKIN_TOKEN_METADATA_COMPOSER:
--            return *track->songwriter ? track->songwriter : NULL;
+-            str = track->songwriter;
+-            break;
 -        case SKIN_TOKEN_METADATA_ALBUM:
--            return *cue->title ? cue->title : NULL;
+-            str = cue->title;
+-            break;
 -        case SKIN_TOKEN_METADATA_ALBUM_ARTIST:
--            return *cue->performer ? cue->performer : NULL;
+-            str = cue->performer;
+-            break;
 -        case SKIN_TOKEN_METADATA_TRACK_TITLE:
--            return *track->title ? track->title : NULL;
+-            str = track->title;
+-            break;
 -        case SKIN_TOKEN_METADATA_TRACK_NUMBER:
 -            snprintf(buf, buf_size, "%d/%d",
 -                     cue->curr_track_idx+offset_tracks+1, cue->track_count);
@@ -566424,7 +566635,7 @@ index ecf2a9a4fc..0000000000
 -        default:
 -            return NULL;
 -    }
--    return NULL;
+-    return str ? cue_str(cue, str) : NULL;
 -}
 -
 -/* Whole-playlist progress by time (%pX). if track count exceeds MAX_TRACKS
@@ -566490,7 +566701,7 @@ index ecf2a9a4fc..0000000000
 -
 -    if (!tmp)
 -        return;
--#if (CONFIG_STORAGE & STORAGE_ATA) /* Harddrive estimate length based on filesize */
+-#if CONFIG_STORAGE_HAS(ATA) /* Harddrive estimate length based on filesize */
 -    unsigned int last_afmt = AFMT_UNKNOWN;
 -    uint32_t last_bps = 0;
 -#endif
@@ -566505,7 +566716,7 @@ index ecf2a9a4fc..0000000000
 -        if (slot < 0 || slot >= amount)
 -            goto abort;
 -
--#if (CONFIG_STORAGE & STORAGE_ATA) /* Harddrive */
+-#if CONFIG_STORAGE_HAS(ATA) /* Harddrive */
 -        int fd = open(info.filename, O_RDONLY);
 -        if (fd >= 0)
 -        {
@@ -568061,16 +568272,24 @@ index ecf2a9a4fc..0000000000
 -                    numeric_ret = 12;
 -                    break;)
 -            }
--            snprintf(buf, buf_size, "%lu.%1lu", samprk/1000,samprk%1000);
+-            /* in kHz, without trailing zeros: 44.1, 22.05, 48 */
+-            snprintf(buf, buf_size, "%lu.%03lu", samprk / 1000, samprk % 1000);
+-            {
+-                char *end = buf + strlen(buf) - 1;
+-                while (*end == '0')
+-                    *end-- = '\0';
+-                if (*end == '.')
+-                    *end = '\0';
+-            }
 -            numeric_buf = buf;
 -            goto gtv_ret_numeric_tag_info;
 -        }
 -        case SKIN_TOKEN_REC_ENCODER:
 -        {
--            int rec_format = global_settings.rec_format+1; /* WAV, AIFF, WV, MPEG */
+-            /* as a conditional 1 to 4: WAV, AIFF, WV, MPEG */
 -            if (intval)
--                *intval = rec_format;
--            switch (rec_format)
+-                *intval = global_settings.rec_format + 1;
+-            switch (global_settings.rec_format)
 -            {
 -                case REC_FORMAT_PCM_WAV:
 -                    return "wav";
@@ -568079,74 +568298,28 @@ index ecf2a9a4fc..0000000000
 -                case REC_FORMAT_WAVPACK:
 -                    return "wv";
 -                case REC_FORMAT_MPA_L3:
--                    return "MP3";
+-                    return "mp3";
 -                default:
 -                    return NULL;
 -            }
 -            break;
 -        }
 -        case SKIN_TOKEN_REC_BITRATE:
--            if (global_settings.rec_format == REC_FORMAT_MPA_L3)
+-            /* MP3 only: the bitrate in kbps; as a conditional, the index of
+-             * the setting, 1 for 8 kbps up to 18 for 320 kbps */
+-            if (global_settings.rec_format == REC_FORMAT_MPA_L3 &&
+-                global_settings.mp3_enc_config.bitrate < MP3_ENC_NUM_BITR)
 -            {
--                #if 0 /* FIXME: I dont know if this is needed? */
--                switch (1<<global_settings.mp3_enc_config.bitrate)
--                {
--                    case MP3_BITR_CAP_8:
--                        numeric_ret = 1;
--                        break;
--                    case MP3_BITR_CAP_16:
--                        numeric_ret = 2;
--                        break;
--                    case MP3_BITR_CAP_24:
--                        numeric_ret = 3;
--                        break;
--                    case MP3_BITR_CAP_32:
--                        numeric_ret = 4;
--                        break;
--                    case MP3_BITR_CAP_40:
--                        numeric_ret = 5;
--                        break;
--                    case MP3_BITR_CAP_48:
--                        numeric_ret = 6;
--                        break;
--                    case MP3_BITR_CAP_56:
--                        numeric_ret = 7;
--                        break;
--                    case MP3_BITR_CAP_64:
--                        numeric_ret = 8;
--                        break;
--                    case MP3_BITR_CAP_80:
--                        numeric_ret = 9;
--                        break;
--                    case MP3_BITR_CAP_96:
--                        numeric_ret = 10;
--                        break;
--                    case MP3_BITR_CAP_112:
--                        numeric_ret = 11;
--                        break;
--                    case MP3_BITR_CAP_128:
--                        numeric_ret = 12;
--                        break;
--                    case MP3_BITR_CAP_144:
--                        numeric_ret = 13;
--                        break;
--                    case MP3_BITR_CAP_160:
--                        numeric_ret = 14;
--                        break;
--                    case MP3_BITR_CAP_192:
--                        numeric_ret = 15;
--                        break;
--                }
--                #endif
--                numeric_ret = global_settings.mp3_enc_config.bitrate+1;
--                snprintf(buf, buf_size, "%lu", global_settings.mp3_enc_config.bitrate+1);
+-                unsigned long index = global_settings.mp3_enc_config.bitrate;
+-                numeric_ret = index + 1;
+-                snprintf(buf, buf_size, "%lu", mp3_enc_bitr[index]);
 -                numeric_buf = buf;
 -                goto gtv_ret_numeric_tag_info;
 -            }
--            else
--                return NULL; /* Fixme later */
+-            return NULL;
+-
 -        case SKIN_TOKEN_REC_MONO:
--            if (!global_settings.rec_channels)
+-            if (global_settings.rec_channels) /* 0 stereo, 1 mono */
 -                return "m";
 -            return NULL;
 -
@@ -568160,7 +568333,7 @@ index ecf2a9a4fc..0000000000
 -        }
 -        case SKIN_TOKEN_REC_MINUTES:
 -        {
--            int time = (audio_recorded_time() / HZ) / 60;
+-            int time = (audio_recorded_time() / HZ) / 60 % 60;
 -            numeric_ret = time;
 -            snprintf(buf, buf_size, "%02d", numeric_ret);
 -            numeric_buf = buf;
@@ -568174,6 +568347,106 @@ index ecf2a9a4fc..0000000000
 -            numeric_buf = buf;
 -            goto gtv_ret_numeric_tag_info;
 -        }
+-
+-        /* bytes recorded to the current file, as "1.5MB" */
+-        case SKIN_TOKEN_REC_SIZE:
+-            return output_dyn_value(buf, buf_size, audio_num_recorded_bytes(),
+-                                    byte_units, 4, true);
+-
+-        /* seconds in the pre-record buffer; nothing unless pre-recording */
+-        case SKIN_TOKEN_REC_PRERECORD:
+-            if (!(audio_status() & AUDIO_STATUS_PRERECORD))
+-                return NULL;
+-            numeric_ret = audio_prerecorded_time() / HZ;
+-            itoa_buf(buf, buf_size, numeric_ret);
+-            numeric_buf = buf;
+-            goto gtv_ret_numeric_tag_info;
+-
+-        case SKIN_TOKEN_REC_CLIPCOUNT:
+-            numeric_ret = pm_get_clipcount();
+-            itoa_buf(buf, buf_size, numeric_ret);
+-            numeric_buf = buf;
+-            goto gtv_ret_numeric_tag_info;
+-
+-        /* trigger state; as a conditional: off, ready, steady, go,
+-         * post-record, retrigger, continue */
+-        case SKIN_TOKEN_REC_TRIGGER:
+-        {
+-            static const char * const trig_name[] =
+-                { "off", "ready", "steady", "go", "postrec", "retrig",
+-                  "continue" };
+-            int trig = peak_meter_trigger_status();
+-
+-            if (trig < 0 || trig >= (int)ARRAYLEN(trig_name))
+-                return NULL;
+-            numeric_ret = trig + 1;
+-            numeric_buf = (char *)trig_name[trig];
+-            goto gtv_ret_numeric_tag_info;
+-        }
+-
+-        /* recording warnings, in hex; nothing while there are none */
+-        case SKIN_TOKEN_REC_WARNING:
+-            if (!(audio_status() & AUDIO_STATUS_WARNING))
+-                return NULL;
+-            snprintf(buf, buf_size, "%08lX",
+-                     (unsigned long)pcm_rec_get_warnings());
+-            return buf;
+-
+-        /* input source; as a conditional, the same on every target: mic,
+-         * line in, digital, FM radio */
+-        case SKIN_TOKEN_REC_SOURCE:
+-            switch (global_settings.rec_source)
+-            {
+-#ifdef HAVE_MIC_REC
+-                case AUDIO_SRC_MIC:
+-                    numeric_ret = 1;
+-                    numeric_buf = (char *)str(LANG_RECORDING_SRC_MIC);
+-                    break;
+-#endif
+-#ifdef HAVE_LINE_REC
+-                case AUDIO_SRC_LINEIN:
+-                    numeric_ret = 2;
+-                    numeric_buf = (char *)str(LANG_LINE_IN);
+-                    break;
+-#endif
+-#ifdef HAVE_SPDIF_REC
+-                case AUDIO_SRC_SPDIF:
+-                    numeric_ret = 3;
+-                    numeric_buf = (char *)str(LANG_RECORDING_SRC_DIGITAL);
+-                    break;
+-#endif
+-#ifdef HAVE_FMRADIO_REC
+-                case AUDIO_SRC_FMRADIO:
+-                    numeric_ret = 4;
+-                    numeric_buf = (char *)str(LANG_FM_RADIO);
+-                    break;
+-#endif
+-                default:
+-                    return NULL;
+-            }
+-            goto gtv_ret_numeric_tag_info;
+-
+-        /* gain of the current source in dB - the left channel's for line
+-         * in and FM radio; nothing for a source without one */
+-        case SKIN_TOKEN_REC_GAIN:
+-            switch (global_settings.rec_source)
+-            {
+-#ifdef HAVE_MIC_REC
+-                case AUDIO_SRC_MIC:
+-                    format_sound_value_ex(buf, buf_size, SOUND_MIC_GAIN,
+-                                          global_settings.rec_mic_gain, true);
+-                    return buf;
+-#endif
+-#if defined(HAVE_LINE_REC) || defined(HAVE_FMRADIO_REC)
+-                HAVE_LINE_REC_(case AUDIO_SRC_LINEIN:)
+-                HAVE_FMRADIO_REC_(case AUDIO_SRC_FMRADIO:)
+-                    format_sound_value_ex(buf, buf_size, SOUND_LEFT_GAIN,
+-                                          global_settings.rec_left_gain, true);
+-                    return buf;
+-#endif
+-                default:
+-                    return NULL;
+-            }
 -
 -#endif /* HAVE_RECORDING */
 -
@@ -569146,7 +569419,7 @@ index e503365546..a0d815adbe 100644
  };
  
 diff --git a/apps/gui/usb_screen.c b/apps/gui/usb_screen.c
-index b1a12d2d83..e78ab564c9 100644
+index 85f355ca5b..00186ce568 100644
 --- a/apps/gui/usb_screen.c
 +++ b/apps/gui/usb_screen.c
 @@ -37,7 +37,9 @@
@@ -570784,7 +571057,7 @@ index 0000000000..71d8632d2d
 +    return button_context_standard;
 +}
 diff --git a/apps/keymaps/keymap-touchscreen.c b/apps/keymaps/keymap-touchscreen.c
-index f1d6486bd3..36ec5afb45 100644
+index b6b329445a..9785351e52 100644
 --- a/apps/keymaps/keymap-touchscreen.c
 +++ b/apps/keymaps/keymap-touchscreen.c
 @@ -50,20 +50,25 @@ const struct button_mapping* target_get_context_mapping(int context);
@@ -571732,11 +572005,11 @@ index 8b8acc7cb8..c7eef74b16 100644
 +  </voice>
 +</phrase>
 diff --git a/apps/lang/bulgarian.lang b/apps/lang/bulgarian.lang
-index 5f711a6eb9..56cc96ecf0 100644
+index 52539cc578..d784722e26 100644
 --- a/apps/lang/bulgarian.lang
 +++ b/apps/lang/bulgarian.lang
-@@ -17163,3 +17163,443 @@
-     touchscreen: "Преки пътища на тъчскрийн"
+@@ -17231,3 +17231,443 @@
+     recording_remote: "кожа за екрана на дистанционното за запис"
    </voice>
  </phrase>
 +
@@ -572628,13 +572901,14 @@ index 3d046e9351..f226abbd7e 100644
 +  </voice>
 +</phrase>
 diff --git a/apps/lang/chinese-simp.lang b/apps/lang/chinese-simp.lang
-index 3c8be16c72..754b4ad1f5 100644
+index e37fd3e4e1..74371c7a23 100644
 --- a/apps/lang/chinese-simp.lang
 +++ b/apps/lang/chinese-simp.lang
-@@ -17168,3 +17168,2668 @@
-     touchscreen: "触控滑动快捷方式"
+@@ -17250,3 +17250,2669 @@
+     *: "均衡器优化器"
    </voice>
  </phrase>
++
 +<phrase>
 +  id: LANG_TUBE_MODE
 +  desc: in sound settings
@@ -578128,11 +578402,11 @@ index cac98f22db..5304e2560a 100644
 +  </voice>
 +</phrase>
 diff --git a/apps/lang/deutsch.lang b/apps/lang/deutsch.lang
-index 6f3db1d509..6d8d65e49f 100644
+index c6b8d3e2dd..67e3a7b5c2 100644
 --- a/apps/lang/deutsch.lang
 +++ b/apps/lang/deutsch.lang
-@@ -17180,3 +17180,443 @@
-     touchscreen: "Wischgesten Kurzbefehle"
+@@ -17262,3 +17262,443 @@
+     *: "EQ-Optimierer"
    </voice>
  </phrase>
 +
@@ -579024,11 +579298,11 @@ index f1eb655849..26dabb6d68 100644
 +  </voice>
 +</phrase>
 diff --git a/apps/lang/english-us.lang b/apps/lang/english-us.lang
-index 55028062cd..d37625122d 100644
+index d6f52c59af..30f57180e1 100644
 --- a/apps/lang/english-us.lang
 +++ b/apps/lang/english-us.lang
-@@ -17158,3 +17158,443 @@
-     touchscreen: "Touchscreen Flick Shortcuts"
+@@ -17240,3 +17240,443 @@
+     *: "Equalizer optimizer"
    </voice>
  </phrase>
 +
@@ -579472,7 +579746,7 @@ index 55028062cd..d37625122d 100644
 +  </voice>
 +</phrase>
 diff --git a/apps/lang/english.lang b/apps/lang/english.lang
-index 4c2f0d58b0..2f6220dd62 100644
+index 0776de1c27..eb4ed3b1c5 100644
 --- a/apps/lang/english.lang
 +++ b/apps/lang/english.lang
 @@ -12149,6 +12149,62 @@
@@ -579538,8 +579812,8 @@ index 4c2f0d58b0..2f6220dd62 100644
  <phrase>
    id: LANG_VOLUME_LIMIT
    desc: in sound_settings
-@@ -17231,3 +17287,2612 @@
-     touchscreen: "Touchscreen Flick Shortcuts"
+@@ -17313,3 +17369,2612 @@
+     *: "Equalizer optimizer"
    </voice>
  </phrase>
 +
@@ -582152,11 +582426,11 @@ index 4c2f0d58b0..2f6220dd62 100644
 +  </voice>
 +</phrase>
 diff --git a/apps/lang/espanol.lang b/apps/lang/espanol.lang
-index 6dffa08c33..0b820c86eb 100644
+index 3a7a86eda8..9497490125 100644
 --- a/apps/lang/espanol.lang
 +++ b/apps/lang/espanol.lang
-@@ -16995,3 +16995,443 @@
-     *: "~U S B"
+@@ -17169,3 +17169,443 @@
+     touchscreen: "Atajos del Flick Tactil"
    </voice>
  </phrase>
 +
@@ -583496,7 +583770,7 @@ index 9e709b570f..cf6cae0ad2 100644
 +  </voice>
 +</phrase>
 diff --git a/apps/lang/francais.lang b/apps/lang/francais.lang
-index 2b16347de9..b87845dcfd 100644
+index 7959e0d666..aa22e1549b 100644
 --- a/apps/lang/francais.lang
 +++ b/apps/lang/francais.lang
 @@ -16966,3 +16966,443 @@
@@ -586632,11 +586906,11 @@ index 83a1478254..09c115ce56 100644
 +  </voice>
 +</phrase>
 diff --git a/apps/lang/italiano.lang b/apps/lang/italiano.lang
-index 8dd4d21165..41f40a6098 100644
+index 28549d137c..46b9b45650 100644
 --- a/apps/lang/italiano.lang
 +++ b/apps/lang/italiano.lang
-@@ -17161,3 +17161,443 @@
-     touchscreen: "Scorciatoie mediante lo scorrimento sul touchscreen"
+@@ -17243,3 +17243,443 @@
+     *: "Ottimizzatore dell'equalizzatore"
    </voice>
  </phrase>
 +
@@ -587080,7 +587354,7 @@ index 8dd4d21165..41f40a6098 100644
 +  </voice>
 +</phrase>
 diff --git a/apps/lang/japanese.lang b/apps/lang/japanese.lang
-index b080759121..7120eeb9f7 100644
+index 672845beb2..05bf154c6d 100644
 --- a/apps/lang/japanese.lang
 +++ b/apps/lang/japanese.lang
 @@ -16527,3 +16527,443 @@
@@ -587528,11 +587802,11 @@ index b080759121..7120eeb9f7 100644
 +  </voice>
 +</phrase>
 diff --git a/apps/lang/korean.lang b/apps/lang/korean.lang
-index 8b11ae3e34..5a779de0c7 100644
+index 9ab7e16414..9bace8e8d0 100644
 --- a/apps/lang/korean.lang
 +++ b/apps/lang/korean.lang
-@@ -17113,3 +17113,443 @@
-     *: "컨텍스트 항목 설정"
+@@ -17243,3 +17243,443 @@
+     recording_remote: "원격 녹음 화면 스킨"
    </voice>
  </phrase>
 +
@@ -587976,11 +588250,11 @@ index 8b11ae3e34..5a779de0c7 100644
 +  </voice>
 +</phrase>
 diff --git a/apps/lang/latviesu.lang b/apps/lang/latviesu.lang
-index ab4c8dccd8..7279ff28de 100644
+index 67c02a9899..e9dee6be54 100644
 --- a/apps/lang/latviesu.lang
 +++ b/apps/lang/latviesu.lang
-@@ -17098,3 +17098,443 @@
-     *: "Iestatīt konteksta vienumu"
+@@ -17160,3 +17160,443 @@
+     touchscreen: "Skārienekrāna žestu saīsnes"
    </voice>
  </phrase>
 +
@@ -588872,7 +589146,7 @@ index d96f0305c3..a8a0543334 100644
 +  </voice>
 +</phrase>
 diff --git a/apps/lang/magyar.lang b/apps/lang/magyar.lang
-index 31a324c04b..1d940fb768 100644
+index c9f5993c91..867f6a6a2e 100644
 --- a/apps/lang/magyar.lang
 +++ b/apps/lang/magyar.lang
 @@ -17129,3 +17129,443 @@
@@ -589320,11 +589594,11 @@ index 31a324c04b..1d940fb768 100644
 +  </voice>
 +</phrase>
 diff --git a/apps/lang/moldoveneste.lang b/apps/lang/moldoveneste.lang
-index 41d2163218..3298b2ef28 100644
+index fd2786f3a7..b67cd50eec 100644
 --- a/apps/lang/moldoveneste.lang
 +++ b/apps/lang/moldoveneste.lang
-@@ -17132,3 +17132,443 @@
-     *: "Tip filtru"
+@@ -17248,3 +17248,443 @@
+     *: "Optimizator e chiu"
    </voice>
  </phrase>
 +
@@ -589768,11 +590042,11 @@ index 41d2163218..3298b2ef28 100644
 +  </voice>
 +</phrase>
 diff --git a/apps/lang/nederlands.lang b/apps/lang/nederlands.lang
-index 398e62d26f..35c9aba934 100644
+index d8e8d830ae..b80243024c 100644
 --- a/apps/lang/nederlands.lang
 +++ b/apps/lang/nederlands.lang
-@@ -17135,3 +17135,443 @@
-     *: "Filter Type"
+@@ -17251,3 +17251,443 @@
+     *: "Equalizer optimalisatie"
    </voice>
  </phrase>
 +
@@ -590216,7 +590490,7 @@ index 398e62d26f..35c9aba934 100644
 +  </voice>
 +</phrase>
 diff --git a/apps/lang/norsk-nynorsk.lang b/apps/lang/norsk-nynorsk.lang
-index be6540c498..616df94446 100644
+index 8a744d77e7..4faed43028 100644
 --- a/apps/lang/norsk-nynorsk.lang
 +++ b/apps/lang/norsk-nynorsk.lang
 @@ -16991,3 +16991,443 @@
@@ -591112,11 +591386,11 @@ index c5e6503fcf..fcf217c49f 100644
 +  </voice>
 +</phrase>
 diff --git a/apps/lang/polski.lang b/apps/lang/polski.lang
-index 19320cbe5c..4977030231 100644
+index fc10c0c43e..9a78ff65c7 100644
 --- a/apps/lang/polski.lang
 +++ b/apps/lang/polski.lang
-@@ -17168,3 +17168,443 @@
-     touchscreen: "Skróty ekranu dotykowego"
+@@ -17250,3 +17250,443 @@
+     *: "Optymalizator korektora"
    </voice>
  </phrase>
 +
@@ -591560,7 +591834,7 @@ index 19320cbe5c..4977030231 100644
 +  </voice>
 +</phrase>
 diff --git a/apps/lang/portugues-brasileiro.lang b/apps/lang/portugues-brasileiro.lang
-index 42ba9cbbe3..c061d70c7b 100644
+index 983eb6a188..ae6e9fd7ec 100644
 --- a/apps/lang/portugues-brasileiro.lang
 +++ b/apps/lang/portugues-brasileiro.lang
 @@ -16996,3 +16996,443 @@
@@ -592456,11 +592730,11 @@ index c76da1116e..93cd0e8753 100644
 +  </voice>
 +</phrase>
 diff --git a/apps/lang/romaneste.lang b/apps/lang/romaneste.lang
-index 5daddd66bc..024f4acd7c 100644
+index 4155bb57b1..3f2fb90e52 100644
 --- a/apps/lang/romaneste.lang
 +++ b/apps/lang/romaneste.lang
-@@ -17132,3 +17132,443 @@
-     *: "Tip filtru"
+@@ -17248,3 +17248,443 @@
+     *: "Optimizator e chiu"
    </voice>
  </phrase>
 +
@@ -592904,7 +593178,7 @@ index 5daddd66bc..024f4acd7c 100644
 +  </voice>
 +</phrase>
 diff --git a/apps/lang/russian.lang b/apps/lang/russian.lang
-index c8da55dc91..dcb1d0cf11 100644
+index 24d18868d3..c13029e9eb 100644
 --- a/apps/lang/russian.lang
 +++ b/apps/lang/russian.lang
 @@ -17143,3 +17143,443 @@
@@ -593352,11 +593626,11 @@ index c8da55dc91..dcb1d0cf11 100644
 +  </voice>
 +</phrase>
 diff --git a/apps/lang/slovak.lang b/apps/lang/slovak.lang
-index 7f459d8ba5..0b530b3f28 100644
+index a7b1a7830c..4be08b52ee 100644
 --- a/apps/lang/slovak.lang
 +++ b/apps/lang/slovak.lang
-@@ -17161,3 +17161,443 @@
-     touchscreen: "Skratky švihnutia na obrazovke"
+@@ -17243,3 +17243,443 @@
+     *: "Optimalizátor ekvalizéra"
    </voice>
  </phrase>
 +
@@ -594248,11 +594522,11 @@ index c624687ec1..a83fe779ab 100644
 +  </voice>
 +</phrase>
 diff --git a/apps/lang/srpski.lang b/apps/lang/srpski.lang
-index 96ff7347a6..ade923fcbc 100644
+index 6f3fce4fff..a52f3f6a17 100644
 --- a/apps/lang/srpski.lang
 +++ b/apps/lang/srpski.lang
-@@ -17097,3 +17097,443 @@
-     *: "Готово"
+@@ -17227,3 +17227,443 @@
+     recording_remote: "маска удаљеног екрана снимања"
    </voice>
  </phrase>
 +
@@ -594696,7 +594970,7 @@ index 96ff7347a6..ade923fcbc 100644
 +  </voice>
 +</phrase>
 diff --git a/apps/lang/svenska.lang b/apps/lang/svenska.lang
-index dc68d41792..a4a855cf84 100644
+index 87876c174e..51b08aef50 100644
 --- a/apps/lang/svenska.lang
 +++ b/apps/lang/svenska.lang
 @@ -17106,3 +17106,443 @@
@@ -596040,11 +596314,11 @@ index e7f5f137d8..245220b3c5 100644
 +  </voice>
 +</phrase>
 diff --git a/apps/lang/turkce.lang b/apps/lang/turkce.lang
-index 6daad2e8cb..ab64d96c75 100644
+index 33e109acb8..31636495bf 100644
 --- a/apps/lang/turkce.lang
 +++ b/apps/lang/turkce.lang
-@@ -16988,3 +16988,443 @@
-     *: "~U S B"
+@@ -17244,3 +17244,443 @@
+     *: "EQ İyileştirici"
    </voice>
  </phrase>
 +
@@ -596488,11 +596762,11 @@ index 6daad2e8cb..ab64d96c75 100644
 +  </voice>
 +</phrase>
 diff --git a/apps/lang/ukrainian.lang b/apps/lang/ukrainian.lang
-index c4db36cd31..2fab2db549 100644
+index 86b69caa19..673929166a 100644
 --- a/apps/lang/ukrainian.lang
 +++ b/apps/lang/ukrainian.lang
-@@ -16958,3 +16958,443 @@
-     *: "~U S B"
+@@ -17242,3 +17242,443 @@
+     *: "Оптимізатор еквалайзера"
    </voice>
  </phrase>
 +
@@ -596936,11 +597210,11 @@ index c4db36cd31..2fab2db549 100644
 +  </voice>
 +</phrase>
 diff --git a/apps/lang/vietnamese.lang b/apps/lang/vietnamese.lang
-index 2bc418cdcc..10423d44a4 100644
+index ef397fb808..d1d136d7ca 100644
 --- a/apps/lang/vietnamese.lang
 +++ b/apps/lang/vietnamese.lang
-@@ -17125,3 +17125,443 @@
-     *: "Kiểu bộ lọc"
+@@ -17227,3 +17227,443 @@
+     recording_remote: "~remote recording screen skin"
    </voice>
  </phrase>
 +
@@ -598280,7 +598554,7 @@ index 231f45ad22..932a44a746 100644
 +  </voice>
 +</phrase>
 diff --git a/apps/main.c b/apps/main.c
-index 38bc18925a..c4f5d959ab 100644
+index 43511aa38e..cb664af6ee 100644
 --- a/apps/main.c
 +++ b/apps/main.c
 @@ -244,7 +244,11 @@ int main(void)
@@ -598501,19 +598775,19 @@ index 99b1ad5f1e..a281cf93bf 100644
              &touchscreen_menu,
  #endif
 diff --git a/apps/menus/eq_menu.c b/apps/menus/eq_menu.c
-index 370f8bcad2..6d39336738 100644
+index 3e4af2f82d..aa6b4f7549 100644
 --- a/apps/menus/eq_menu.c
 +++ b/apps/menus/eq_menu.c
-@@ -39,6 +39,8 @@
- #include "misc.h"
+@@ -40,6 +40,8 @@
  #include "sound.h"
+ #include "plugin.h"
  #include "dsp_proc_settings.h"
 +#include "dsp_core.h"
 +#include "dsp_misc.h"
  #include "tree.h"
  #include "screen_access.h"
  #include "keyboard.h"
-@@ -180,6 +182,17 @@ static const struct int_setting cutoff_int_setting = {
+@@ -181,6 +183,17 @@ static const struct int_setting cutoff_int_setting = {
      .get_talk_id = NULL,
  };
  
@@ -598531,7 +598805,7 @@ index 370f8bcad2..6d39336738 100644
  static const struct choice_setting type_choice_setting = {
      .option_callback = NULL,
      .count = 3,
-@@ -592,6 +605,11 @@ static void draw_eq_sliders(struct screen * screen, int x, int y,
+@@ -593,6 +606,11 @@ static void draw_eq_sliders(struct screen * screen, int x, int y,
  /* Provides a graphical means of editing the EQ settings */
  int eq_menu_graphical(void)
  {
@@ -598543,10 +598817,10 @@ index 370f8bcad2..6d39336738 100644
      bool exit_request = false;
      bool result = true;
      bool has_changed = false;
-@@ -828,3 +846,65 @@ MENUITEM_FUNCTION_W_PARAM(eq_browse, 0, ID2P(LANG_EQUALIZER_BROWSE),
+@@ -837,3 +855,65 @@ MENUITEM_FUNCTION(eq_optimize, 0, ID2P(LANG_EQUALIZER_OPTIMIZER),
  MAKE_MENU(equalizer_menu, ID2P(LANG_EQUALIZER), NULL, Icon_EQ,
          &eq_enable, &eq_graphical, &eq_precut, &gain_menu,
-         &advanced_menu, &eq_save, &eq_browse, &eq_reset);
+         &advanced_menu, &eq_save, &eq_browse, &eq_optimize, &eq_reset);
 +
 +#ifdef HAVE_LVGL_UI
 +/* thin exports so the native UI reuses the stock gain editor data */
@@ -598689,7 +598963,7 @@ index a09d81de3d..aeb20c79c0 100644
      return 0;
  }
 diff --git a/apps/menus/settings_menu.c b/apps/menus/settings_menu.c
-index 1879ada8fe..5f4de7f532 100644
+index d82c445a55..c98a5601bd 100644
 --- a/apps/menus/settings_menu.c
 +++ b/apps/menus/settings_menu.c
 @@ -191,7 +191,7 @@ MENUITEM_SETTING(dirfilter, &global_settings.dirfilter, NULL);
@@ -598810,7 +599084,7 @@ index 1879ada8fe..5f4de7f532 100644
  MENUITEM_FUNCTION_DYNTEXT_W_PARAM(wps_set_context_item_0, 0,
                                    wps_context_menu_do_setting, (void*)0,
                                    wps_context_menu_get_name,
-@@ -825,6 +839,7 @@ MAKE_MENU(wps_settings, ID2P(LANG_WPS), 0, Icon_Playback_menu
+@@ -825,6 +839,7 @@ MAKE_MENU(wps_settings, ID2P(LANG_WHILE_PLAYING), 0, Icon_Playback_menu
              ,&wps_set_context_item_4
              ,&reset_wps_item
              );
@@ -598922,7 +599196,7 @@ index 61d16f4cb1..841844be06 100644
  #ifdef HAVE_PITCHCONTROL
            ,&timestretch_enabled
 diff --git a/apps/menus/theme_menu.c b/apps/menus/theme_menu.c
-index 03ddfc2a3a..d6dfa990b7 100644
+index c93894c524..1122f872bc 100644
 --- a/apps/menus/theme_menu.c
 +++ b/apps/menus/theme_menu.c
 @@ -48,7 +48,7 @@
@@ -598966,7 +599240,7 @@ index 03ddfc2a3a..d6dfa990b7 100644
  static struct browse_folder_info sbs   = {SBS_DIR, SHOW_SBS};
  #if CONFIG_TUNER
  static struct browse_folder_info fms   = {WPS_DIR, SHOW_FMS};
-@@ -244,6 +247,12 @@ static struct browse_folder_info rfms   = {WPS_DIR, SHOW_RFMS};
+@@ -250,6 +253,12 @@ static struct browse_folder_info rfms   = {WPS_DIR, SHOW_RFMS};
  #endif
  #endif
  static struct browse_folder_info themes = {THEME_DIR, SHOW_CFG};
@@ -598979,7 +599253,7 @@ index 03ddfc2a3a..d6dfa990b7 100644
  
  int browse_folder(void *param)
  {
-@@ -253,6 +262,15 @@ int browse_folder(void *param)
+@@ -259,6 +268,15 @@ int browse_folder(void *param)
      const struct browse_folder_info *info =
          (const struct browse_folder_info*)param;
  
@@ -598995,7 +599269,7 @@ index 03ddfc2a3a..d6dfa990b7 100644
      struct browse_context browse = {
          .dirfilter = info->show_options,
          .icon = Icon_NOICON,
-@@ -331,6 +349,10 @@ int browse_folder(void *param)
+@@ -351,6 +369,10 @@ int browse_folder(void *param)
          browse.title = str(lang_id);
      }
  
@@ -599006,7 +599280,7 @@ index 03ddfc2a3a..d6dfa990b7 100644
      tree_get_context()->browse = NULL;  /*bugfix - force root dir reload */
      return rockbox_browse(&browse);
  }
-@@ -338,6 +360,16 @@ int browse_folder(void *param)
+@@ -358,6 +380,16 @@ int browse_folder(void *param)
  MENUITEM_FUNCTION_W_PARAM(browse_fonts, 0, ID2P(LANG_CUSTOM_FONT),
                            browse_folder, (void*)&fonts, NULL, Icon_Font);
  
@@ -599023,7 +599297,7 @@ index 03ddfc2a3a..d6dfa990b7 100644
  MENUITEM_FUNCTION_W_PARAM(browse_sbs, 0, ID2P(LANG_BASE_SKIN),
                            browse_folder, (void*)&sbs, NULL, Icon_Wps);
  #if CONFIG_TUNER
-@@ -384,11 +416,19 @@ MENUITEM_SETTING(cursor_style, &global_settings.cursor_style, NULL);
+@@ -412,11 +444,19 @@ MENUITEM_SETTING(cursor_style, &global_settings.cursor_style, NULL);
  #if LCD_DEPTH > 1
  MENUITEM_SETTING(sep_menu, &global_settings.list_separator_height, NULL);
  #endif
@@ -599043,7 +599317,7 @@ index 03ddfc2a3a..d6dfa990b7 100644
              &browse_wps,
  #ifdef HAVE_REMOTE_LCD
              &browse_rwps,
-@@ -404,15 +444,18 @@ MAKE_MENU(theme_menu, ID2P(LANG_THEME_MENU),
+@@ -438,15 +478,18 @@ MAKE_MENU(theme_menu, ID2P(LANG_THEME_MENU),
              &browse_rsbs,
  #endif
              &show_icons,
@@ -601845,7 +602119,7 @@ index 0000000000..14d91904d0
 +
 +#endif
 diff --git a/apps/onplay.c b/apps/onplay.c
-index 34887c4b0f..9e50adec6f 100644
+index 4fb16e36b6..14e8f0f75f 100644
 --- a/apps/onplay.c
 +++ b/apps/onplay.c
 @@ -193,7 +193,9 @@ static bool save_playlist(void)
@@ -601881,7 +602155,7 @@ index 34887c4b0f..9e50adec6f 100644
                 );
  
  /* argument for add_to_playlist (for use by menu callbacks) */
-@@ -342,6 +349,7 @@ static int add_to_playlist(void* arg)
+@@ -341,6 +348,7 @@ static int add_to_playlist(void* arg)
  
  static bool view_playlist(void)
  {
@@ -601889,7 +602163,7 @@ index 34887c4b0f..9e50adec6f 100644
      bool result;
  
      result = playlist_viewer_ex(selected_file.path, NULL);
-@@ -352,6 +360,11 @@ static bool view_playlist(void)
+@@ -351,6 +359,11 @@ static bool view_playlist(void)
          onplay_result = ONPLAY_START_PLAY;
  
      return result;
@@ -601901,7 +602175,7 @@ index 34887c4b0f..9e50adec6f 100644
  }
  
  static int treeplaylist_callback(int action,
-@@ -753,7 +766,7 @@ WPSCTX_RETURNVALUE_DYNTEXT(context_item_4, GO_TO_PREVIOUS, wps_context_item_cb,
+@@ -752,7 +765,7 @@ WPSCTX_RETURNVALUE_DYNTEXT(context_item_4, GO_TO_PREVIOUS, wps_context_item_cb,
  static struct menu_get_name_and_icon * const ctx_item_map[HK_CTX_ITEMS]=
    {&context_item_0_, &context_item_1_, &context_item_2_, &context_item_3_, &context_item_4_};
  
@@ -601910,7 +602184,7 @@ index 34887c4b0f..9e50adec6f 100644
  MENUITEM_FUNCTION(pitch_screen_item, 0, ID2P(LANG_PITCH),
                    gui_syncpitchscreen_run, NULL, Icon_Audio);
  MENUITEM_FUNCTION(pitch_reset_item, 0, ID2P(LANG_RESET_SETTING),
-@@ -778,7 +791,7 @@ static int wps_context_item_cb(int action,
+@@ -777,7 +790,7 @@ static int wps_context_item_cb(int action,
              return ACTION_EXIT_MENUITEM;
          }
          ctx_item_map[item]->icon_id = get_hotkey(act)->icon;
@@ -601919,7 +602193,7 @@ index 34887c4b0f..9e50adec6f 100644
          if (act == HOTKEY_PITCHSCREEN)
          {
              int32_t ts = dsp_get_timestretch();
-@@ -797,7 +810,7 @@ static int wps_context_item_cb(int action,
+@@ -796,7 +809,7 @@ static int wps_context_item_cb(int action,
          {
              onplay_result = hotkey_run_menu(HOTKEY_FLAG_WPS, true, 0);
          }
@@ -601928,7 +602202,7 @@ index 34887c4b0f..9e50adec6f 100644
          else if (act == HOTKEY_PITCHSCREEN && ctx_item_map[item]->icon_id == Icon_Submenu)
          {
              do_menu(&pitch_menu, NULL, NULL, false);
-@@ -1033,7 +1046,7 @@ MENUITEM_FUNCTION_W_PARAM(properties_item, 0, ID2P(LANG_PROPERTIES),
+@@ -1032,7 +1045,7 @@ MENUITEM_FUNCTION_W_PARAM(properties_item, 0, ID2P(LANG_PROPERTIES),
  MENUITEM_FUNCTION_W_PARAM(track_info_item, 0, ID2P(LANG_MENU_SHOW_ID3_INFO),
                    onplay_load_plugin, (void *)"properties",
                    clipboard_callback, Icon_NOICON);
@@ -601937,7 +602211,7 @@ index 34887c4b0f..9e50adec6f 100644
  MENUITEM_FUNCTION_W_PARAM(pictureflow_item, 0, ID2P(LANG_ONPLAY_PICTUREFLOW),
                    onplay_load_plugin, (void *)"pictureflow",
                    clipboard_callback, Icon_NOICON);
-@@ -1053,7 +1066,7 @@ static void set_dir_helper(char* dirnamebuf, size_t bufsz)
+@@ -1060,7 +1073,7 @@ static void set_dir_helper(char* dirnamebuf, size_t bufsz)
      settings_save();
  }
  
@@ -601946,7 +602220,7 @@ index 34887c4b0f..9e50adec6f 100644
  
  static void show_updated_backdrop(void)
  {
-@@ -1161,7 +1174,9 @@ static int clipboard_callback(int action,
+@@ -1168,7 +1181,9 @@ static int clipboard_callback(int action,
              if (selected_file.context == CONTEXT_ID3DB)
              {
                  if (this_item == &track_info_item ||
@@ -601956,7 +602230,7 @@ index 34887c4b0f..9e50adec6f 100644
                      this_item == &reveal_item)
                      return action;
                  return ACTION_EXIT_MENUITEM;
-@@ -1221,7 +1236,7 @@ static int clipboard_callback(int action,
+@@ -1228,7 +1243,7 @@ static int clipboard_callback(int action,
                           (this_item == &reveal_item &&
                            selected_file.context == CONTEXT_WPS))
                      return action;
@@ -601965,7 +602239,7 @@ index 34887c4b0f..9e50adec6f 100644
                  else if (this_item == &set_backdrop_item)
                  {
                      char *suffix = strrchr(selected_file.path, '.');
-@@ -1249,7 +1264,9 @@ static int onplaymenu_callback(int action,
+@@ -1256,7 +1271,9 @@ static int onplaymenu_callback(int action,
  MAKE_ONPLAYMENU( wps_onplay_menu, ID2P(LANG_ONPLAY_MENU_TITLE),
             onplaymenu_callback, Icon_Audio,
             &wps_playlist_menu, &cat_playlist_menu,
@@ -601975,7 +602249,7 @@ index 34887c4b0f..9e50adec6f 100644
  #ifdef HAVE_TAGCACHE
             &rating_item,
  #endif
-@@ -1264,6 +1281,7 @@ MAKE_ONPLAYMENU( wps_onplay_menu, ID2P(LANG_ONPLAY_MENU_TITLE),
+@@ -1271,6 +1288,7 @@ MAKE_ONPLAYMENU( wps_onplay_menu, ID2P(LANG_ONPLAY_MENU_TITLE),
             &context_item_4,
           );
  
@@ -601983,7 +602257,7 @@ index 34887c4b0f..9e50adec6f 100644
  int sort_playlists_callback(int action,
                              const struct menu_item_ex *this_item,
                              struct gui_synclist *this_list)
-@@ -1280,6 +1298,7 @@ int sort_playlists_callback(int action,
+@@ -1287,6 +1305,7 @@ int sort_playlists_callback(int action,
  }
  
  MENUITEM_SETTING(sort_playlists, &global_settings.sort_playlists, sort_playlists_callback);
@@ -601991,7 +602265,7 @@ index 34887c4b0f..9e50adec6f 100644
  
  MENUITEM_FUNCTION(view_playlist_item, 0, ID2P(LANG_VIEW),
                    view_playlist,
-@@ -1288,18 +1307,12 @@ MENUITEM_FUNCTION(view_playlist_item, 0, ID2P(LANG_VIEW),
+@@ -1295,18 +1314,12 @@ MENUITEM_FUNCTION(view_playlist_item, 0, ID2P(LANG_VIEW),
  /* used when onplay() is not called in the CONTEXT_WPS context */
  MAKE_ONPLAYMENU( tree_onplay_menu, ID2P(LANG_ONPLAY_MENU_TITLE),
             onplaymenu_callback, Icon_file_view_menu,
@@ -602012,7 +602286,7 @@ index 34887c4b0f..9e50adec6f 100644
           );
  
  static int onplaymenu_callback(int action,
-@@ -1440,7 +1453,7 @@ static const struct hotkey_assignment hotkey_items[] = {
+@@ -1447,7 +1460,7 @@ static const struct hotkey_assignment hotkey_items[] = {
        .return_code = ONPLAY_RELOAD_DIR,
        .flags = HOTKEY_FLAG_WPS,
        .icon = Icon_Questionmark},
@@ -602021,7 +602295,7 @@ index 34887c4b0f..9e50adec6f 100644
      { .action = HOTKEY_PITCHSCREEN,
        .lang_id = LANG_PITCH,
        .func = HOTKEY_FUNC(gui_syncpitchscreen_run, NULL),
-@@ -1730,6 +1743,66 @@ int get_onplay_context(void)
+@@ -1737,6 +1750,66 @@ int get_onplay_context(void)
      return selected_file.context;
  }
  
@@ -602692,10 +602966,10 @@ index 0000000000..67853c6bf7
 +
 +#endif
 diff --git a/apps/playback.c b/apps/playback.c
-index 29f06dcb69..fb0ac14349 100644
+index dcd579abce..50569807a1 100644
 --- a/apps/playback.c
 +++ b/apps/playback.c
-@@ -45,6 +45,12 @@
+@@ -46,6 +46,12 @@
  #include "storage.h"
  #include "misc.h"
  #include "settings.h"
@@ -602708,7 +602982,7 @@ index 29f06dcb69..fb0ac14349 100644
  #include "audiohw.h"
  #include "general.h"
  #include "iap-usb.h"
-@@ -71,6 +77,9 @@
+@@ -72,6 +78,9 @@
  #include "usbstack/usb_audio.h"
  #endif
  #include "usb.h"
@@ -602718,7 +602992,7 @@ index 29f06dcb69..fb0ac14349 100644
  #include "splash.h"
  #include "lang.h"
  #endif
-@@ -3005,6 +3014,31 @@ static void audio_start_playback(const struct audio_resume_info *resume_info,
+@@ -3046,6 +3055,31 @@ static void audio_start_playback(const struct audio_resume_info *resume_info,
          queue_reply(&audio_queue, 0);
          return;
      }
@@ -602750,7 +603024,7 @@ index 29f06dcb69..fb0ac14349 100644
  #endif
      static struct audio_resume_info resume = { 0, 0 };
      enum play_status old_status = play_status;
-@@ -4280,6 +4314,23 @@ static bool audio_auto_change_frequency(struct mp3entry *id3, bool play)
+@@ -4332,6 +4366,23 @@ static bool audio_auto_change_frequency(struct mp3entry *id3, bool play)
  {
      if (!valid_mp3entry(id3))
          return false;
@@ -602775,10 +603049,10 @@ index 29f06dcb69..fb0ac14349 100644
      if (guessed_frequency && mixer_get_frequency() != guessed_frequency)
      {
 diff --git a/apps/playlist.c b/apps/playlist.c
-index 294e2093b3..c0c1097c8f 100644
+index 602852e98d..9e6d99ffdd 100644
 --- a/apps/playlist.c
 +++ b/apps/playlist.c
-@@ -698,7 +698,15 @@ static void display_playlist_count(int count, const unsigned char *fmt,
+@@ -705,7 +705,15 @@ static void display_playlist_count(int count, const unsigned char *fmt,
          }
      }
  
@@ -602794,7 +603068,7 @@ index 294e2093b3..c0c1097c8f 100644
  }
  
  /*
-@@ -768,7 +776,9 @@ static int add_indices_to_playlist(struct playlist_info* playlist,
+@@ -775,7 +783,9 @@ static int add_indices_to_playlist(struct playlist_info* playlist,
                      if (TIME_AFTER(current_tick, loading_tick))
                      {
                          loading_tick += HZ*10;
@@ -602804,7 +603078,7 @@ index 294e2093b3..c0c1097c8f 100644
                      }
                  }
              }
-@@ -3178,7 +3188,9 @@ int playlist_resume(void)
+@@ -3220,7 +3230,9 @@ int playlist_resume(void)
      int result = -1;
      enum playlist_command (*pl_cmd)(char) = &pl_cmds_start;
  
@@ -602884,7 +603158,7 @@ index eee746d0f9..7aea88038e 100644
          else /* we're just adding something to a playlist */
 diff --git a/apps/playlist_viewer.c b/apps/playlist_viewer.c
 deleted file mode 100644
-index e35700732c..0000000000
+index 94539ce0d9..0000000000
 --- a/apps/playlist_viewer.c
 +++ /dev/null
 @@ -1,1366 +0,0 @@
@@ -603991,7 +604265,7 @@ index e35700732c..0000000000
 -                    if (!ret_val)
 -                    {
 -                        if (global_settings.playlist_shuffle)
--                            start_index = playlist_shuffle(current_tick, start_index);
+-                            start_index = playlist_shuffle(0, start_index);
 -                        playlist_start(start_index, 0, 0);
 -
 -                        if (viewer.initial_selection)
@@ -604255,7 +604529,7 @@ index e35700732c..0000000000
 -    return ret;
 -}
 diff --git a/apps/plugin.c b/apps/plugin.c
-index 83574d5ed0..f85686a046 100644
+index 2e9d72820e..99b3d07f3e 100644
 --- a/apps/plugin.c
 +++ b/apps/plugin.c
 @@ -31,6 +31,7 @@
@@ -604266,7 +604540,7 @@ index 83574d5ed0..f85686a046 100644
  #include "mp3data.h"
  #include "powermgmt.h"
  #include "splash.h"
-@@ -85,6 +86,13 @@ extern unsigned char pluginbuf[];
+@@ -86,6 +87,13 @@ extern unsigned char pluginbuf[];
  static int  plugin_size = 0;
  static int (*pfn_tsr_exit)(bool reenter) = NULL; /* TSR exit callback */
  static char current_plugin[MAX_PATH];
@@ -604280,7 +604554,7 @@ index 83574d5ed0..f85686a046 100644
  /* NULL if no plugin is loaded, otherwise the handle that lc_open() returned */
  static void *current_plugin_handle;
  
-@@ -96,11 +104,104 @@ static void plugin_tsr(int (*exit_callback)(bool));
+@@ -97,11 +105,104 @@ static void plugin_tsr(int (*exit_callback)(bool));
  
  extern struct battery_tables_t device_battery_tables; /* powermgmt.c */
  
@@ -604385,7 +604659,7 @@ index 83574d5ed0..f85686a046 100644
  #define PCOC_WRAPPER(_x_)   WRAPPER(_x_)
  
  BITARRAY_TYPE_DECLARE(plugin_check_open_close_bitmap_t, open_files_bitmap,
-@@ -668,6 +769,7 @@ static const struct plugin_api rockbox_api = {
+@@ -678,6 +779,7 @@ static const struct plugin_api rockbox_api = {
      audio_set_input_source,
  #endif
      dsp_set_crossfeed_type ,
@@ -604393,7 +604667,7 @@ index 83574d5ed0..f85686a046 100644
      dsp_eq_enable,
      dsp_dither_enable,
  #ifdef HAVE_PITCHCONTROL
-@@ -837,6 +939,9 @@ static const struct plugin_api rockbox_api = {
+@@ -847,6 +949,9 @@ static const struct plugin_api rockbox_api = {
      remove_array_ptr,
      round_value_to_list32,
  
@@ -604403,7 +604677,7 @@ index 83574d5ed0..f85686a046 100644
      read_bmp_file,
      read_bmp_fd,
  #ifdef HAVE_JPEG
-@@ -1032,7 +1137,9 @@ int plugin_load(const char* plugin, const void* parameter)
+@@ -1042,7 +1147,9 @@ int plugin_load(const char* plugin, const void* parameter)
  
      plugin_check_open_close__enter();
  
@@ -604414,19 +604688,10 @@ index 83574d5ed0..f85686a046 100644
      /* unlock the tree and restore the dirfilter pointer */
      tree_unlock_cache(tc);
 diff --git a/apps/plugin.h b/apps/plugin.h
-index e98c4b78a3..faacb024f3 100644
+index 6dbaa88271..bf749053db 100644
 --- a/apps/plugin.h
 +++ b/apps/plugin.h
-@@ -182,7 +182,7 @@ int plugin_open(const char *plugin, const char *parameter);
-  * when this happens please take the opportunity to sort in
-  * any new functions "waiting" at the end of the list.
-  */
--#define PLUGIN_API_VERSION 285
-+#define PLUGIN_API_VERSION 286
- 
- /* 239 Marks the removal of ARCHOS HWCODEC and CHARCELL */
- 
-@@ -778,6 +778,7 @@ struct plugin_api {
+@@ -787,6 +787,7 @@ struct plugin_api {
      void (*audio_set_input_source)(int source, unsigned flags);
  #endif
      void (*dsp_set_crossfeed_type)(int type);
@@ -604434,7 +604699,7 @@ index e98c4b78a3..faacb024f3 100644
      void (*dsp_eq_enable)(bool enable);
      void (*dsp_dither_enable)(bool enable);
  #ifdef HAVE_PITCHCONTROL
-@@ -1000,6 +1001,9 @@ struct plugin_api {
+@@ -1009,6 +1010,9 @@ struct plugin_api {
                                   int count,
                                   bool signd);
  
@@ -604445,7 +604710,7 @@ index e98c4b78a3..faacb024f3 100644
                           int format, const struct custom_format *cformat);
      int (*read_bmp_fd)(int fd, struct bitmap *bm, int maxsize,
 diff --git a/apps/plugins/SOURCES.app_build b/apps/plugins/SOURCES.app_build
-index 439a6dd29c..c66f43a454 100644
+index dab93c0363..5d78666f13 100644
 --- a/apps/plugins/SOURCES.app_build
 +++ b/apps/plugins/SOURCES.app_build
 @@ -1,4 +1,4 @@
@@ -604465,32 +604730,38 @@ index d4c382050c..6a85e2de06 100644
  #include "SUBDIRS"
  
 diff --git a/apps/plugins/battery_bench.c b/apps/plugins/battery_bench.c
-index 5a129c6136..d4a8e11dda 100644
+index dc10ec7aff..eb83ec5f23 100644
 --- a/apps/plugins/battery_bench.c
 +++ b/apps/plugins/battery_bench.c
-@@ -243,7 +243,7 @@ struct battery_tables_t {
- #define BATTERY_ON_TXT  "Play"
+@@ -243,7 +243,13 @@ struct battery_tables_t {
  #define BATTERY_OFF_TXT "Power"
+ #define BATTERY_ON_TXT  "Menu - start"
  
 -#elif CONFIG_KEYPAD == SHANLING_Q1_PAD || CONFIG_KEYPAD == HIBY_R3PROII_PAD || CONFIG_KEYPAD == HIDIZS_AP80MAX_PAD
++#elif CONFIG_KEYPAD == FIIO_M3K_PAD
++#define BATTERY_ON      BUTTON_PLAY
++#define BATTERY_OFF     BUTTON_POWER
++#define BATTERY_ON_TXT  "Play"
++#define BATTERY_OFF_TXT "Power"
++
 +#elif CONFIG_KEYPAD == SHANLING_Q1_PAD || CONFIG_KEYPAD == HIBY_R3PROII_PAD || CONFIG_KEYPAD == HIDIZS_AP80MAX_PAD || CONFIG_KEYPAD == CAYIN_N3PRO_PAD
  /* use touchscreen */
  
  #elif CONFIG_KEYPAD == MA_PAD
 diff --git a/apps/plugins/bitmaps/mono/SOURCES b/apps/plugins/bitmaps/mono/SOURCES
-index d864ef5ea7..0cb89b3524 100644
+index f23f2f3695..8fb5d8dc16 100644
 --- a/apps/plugins/bitmaps/mono/SOURCES
 +++ b/apps/plugins/bitmaps/mono/SOURCES
-@@ -22,6 +22,7 @@ bubbles_bubble.220x176x1.bmp
-       ((LCD_WIDTH == 320) && (LCD_HEIGHT == 240)) || \
+@@ -23,6 +23,7 @@ bubbles_bubble.220x176x1.bmp
+       ((LCD_WIDTH == 400) && (LCD_HEIGHT == 240)) || \
        ((LCD_WIDTH == 240) && (LCD_HEIGHT >= 320)) || \
        ((LCD_WIDTH == 360) && (LCD_HEIGHT == 400)) || \
 +      ((LCD_WIDTH == 360) && (LCD_HEIGHT == 480)) || \
-       ((LCD_WIDTH == 360) && (LCD_HEIGHT == 640))
+       ((LCD_WIDTH == 360) && (LCD_HEIGHT == 640)) || \
+       ((LCD_WIDTH == 480) && (LCD_HEIGHT == 272))
  bubbles_bubble.320x240x1.bmp
- #elif   ((LCD_WIDTH == 640) && (LCD_HEIGHT == 480)) || \
 diff --git a/apps/plugins/bitmaps/native/SOURCES b/apps/plugins/bitmaps/native/SOURCES
-index e9c852e1b2..0e06a9a3c8 100644
+index 35384904ef..2701295100 100644
 --- a/apps/plugins/bitmaps/native/SOURCES
 +++ b/apps/plugins/bitmaps/native/SOURCES
 @@ -200,6 +200,9 @@ jackpot_slots.30x420x1.bmp
@@ -604500,37 +604771,37 @@ index e9c852e1b2..0e06a9a3c8 100644
 +#elif (LCD_WIDTH == 360) && (LCD_HEIGHT == 480)
 +bubbles_emblem.360x400x16.bmp
 +bubbles_background.360x480x16.bmp
- #elif (LCD_WIDTH >= 360) && (LCD_HEIGHT >= 400)
- bubbles_emblem.360x400x16.bmp
- bubbles_background.360x400x16.bmp
-@@ -440,6 +443,8 @@ invadrox_numbers.50x7x16.bmp
+ #elif (LCD_WIDTH == 480) && (LCD_HEIGHT == 272)
+ bubbles_emblem.320x240x16.bmp
+ bubbles_background.480x272x16.bmp
+@@ -445,6 +448,8 @@ invadrox_background.480x272x16.bmp
  invadrox_background.480x640x16.bmp
  #elif LCD_WIDTH == 360 && (LCD_HEIGHT == 400 || LCD_HEIGHT == 640)
  invadrox_background.360x400x16.bmp
 +#elif LCD_WIDTH == 360 && LCD_HEIGHT == 480
 +invadrox_background.360x480x16.bmp
- #elif LCD_WIDTH == 320
+ #elif LCD_WIDTH == 320 || (LCD_WIDTH == 400 && LCD_HEIGHT == 240)
  invadrox_background.320x240x16.bmp
  #elif LCD_WIDTH == 240 && LCD_HEIGHT == 240
-@@ -513,7 +518,7 @@ jewels.240x240x16.bmp
+@@ -518,7 +523,7 @@ jewels.240x240x16.bmp
  jewels.320x240x16.bmp
- #elif (LCD_WIDTH == 320) && (LCD_HEIGHT == 240)
+ #elif ((LCD_WIDTH == 320) || (LCD_WIDTH == 400)) && (LCD_HEIGHT == 240)
  jewels.320x240x16.bmp
 -#elif (LCD_WIDTH == 360) && ((LCD_HEIGHT == 400) || (LCD_HEIGHT == 640))
 +#elif (LCD_WIDTH == 360) && ((LCD_HEIGHT == 400) || (LCD_HEIGHT == 480) || (LCD_HEIGHT == 640))
  jewels.360x400x16.bmp
- #elif   ((LCD_WIDTH >= 480) && (LCD_HEIGHT >= 640)) || \
-         ((LCD_WIDTH >= 640) && (LCD_HEIGHT >= 480))
-@@ -603,6 +608,8 @@ puzzles_cursor.11x16x24.bmp
+ #elif (LCD_WIDTH == 480) && (LCD_HEIGHT == 272)
+ jewels.320x240x16.bmp
+@@ -610,6 +615,8 @@ puzzles_cursor.11x16x24.bmp
  #if LCD_DEPTH >= 16 /* colour versions*/
  #if   (LCD_WIDTH == 640) && (LCD_HEIGHT == 480)
  rockblox_background.640x480x16.bmp
 +#elif   (LCD_WIDTH == 360) && (LCD_HEIGHT == 480)
 +rockblox_background.360x480x16.bmp
+ #elif   (LCD_WIDTH == 480) && (LCD_HEIGHT == 272)
+ rockblox_background.480x272x16.bmp
  #elif   (LCD_WIDTH == 360) && (LCD_HEIGHT == 400)
- rockblox_background.360x400x16.bmp
- #elif   (LCD_WIDTH >= 320) && (LCD_HEIGHT >= 240)
-@@ -948,6 +955,7 @@ superdom_boarditems.320x240x16.bmp
+@@ -964,6 +971,7 @@ superdom_boarditems.320x240x16.bmp
  #elif ((LCD_WIDTH == 240) && (LCD_HEIGHT == 320)) || \
        ((LCD_WIDTH == 240) && (LCD_HEIGHT == 400)) || \
        ((LCD_WIDTH == 360) && (LCD_HEIGHT == 400)) || \
@@ -610899,10 +611170,10 @@ literal 0
 HcmV?d00001
 
 diff --git a/apps/plugins/blackjack.c b/apps/plugins/blackjack.c
-index d90fed287f..fe3af9576d 100644
+index 9fbb1d44fc..82bd726c1a 100644
 --- a/apps/plugins/blackjack.c
 +++ b/apps/plugins/blackjack.c
-@@ -591,7 +591,7 @@ enum {
+@@ -605,7 +605,7 @@ enum {
  #define BJACK_LEFT          BUTTON_LEFT
  
  
@@ -610912,10 +611183,10 @@ index d90fed287f..fe3af9576d 100644
  #define BJACK_QUIT_NAME     "QUIT"
  
 diff --git a/apps/plugins/brickmania.c b/apps/plugins/brickmania.c
-index 08a6e36a3e..93821ce2b0 100644
+index ea54a49333..81c6544d34 100644
 --- a/apps/plugins/brickmania.c
 +++ b/apps/plugins/brickmania.c
-@@ -353,7 +353,7 @@ CONFIG_KEYPAD == SANSA_M200_PAD
+@@ -351,7 +351,7 @@ CONFIG_KEYPAD == SANSA_M200_PAD
  #define UP          BUTTON_UP
  #define DOWN        BUTTON_DOWN
  
@@ -610925,10 +611196,10 @@ index 08a6e36a3e..93821ce2b0 100644
  
  #elif CONFIG_KEYPAD == MA_PAD
 diff --git a/apps/plugins/bubbles.c b/apps/plugins/bubbles.c
-index 374b4cad38..a94b652540 100644
+index dd103f994c..028d5b08bd 100644
 --- a/apps/plugins/bubbles.c
 +++ b/apps/plugins/bubbles.c
-@@ -160,6 +160,17 @@ enum {
+@@ -177,6 +177,17 @@ enum {
  #define LEVEL_TXT_Y     5
  #define MAX_FPS         40
  
@@ -610947,7 +611218,7 @@ index 374b4cad38..a94b652540 100644
  #elif (LCD_HEIGHT == 240) && (LCD_WIDTH == 320)
  #define XOFS          72
 diff --git a/apps/plugins/calculator.c b/apps/plugins/calculator.c
-index a42564dd2a..2155111537 100644
+index e48bcaa08b..61ad93e190 100644
 --- a/apps/plugins/calculator.c
 +++ b/apps/plugins/calculator.c
 @@ -522,7 +522,7 @@ F3: equal to "="
@@ -610960,7 +611231,7 @@ index a42564dd2a..2155111537 100644
  
  #elif CONFIG_KEYPAD == MA_PAD
 diff --git a/apps/plugins/calendar.c b/apps/plugins/calendar.c
-index 37f3d75d33..d3de31165d 100644
+index 5fe753f47b..81e28061f9 100644
 --- a/apps/plugins/calendar.c
 +++ b/apps/plugins/calendar.c
 @@ -408,7 +408,7 @@
@@ -610973,7 +611244,7 @@ index 37f3d75d33..d3de31165d 100644
  
  #elif CONFIG_KEYPAD == MA_PAD
 diff --git a/apps/plugins/chessbox/chessbox_pgn.h b/apps/plugins/chessbox/chessbox_pgn.h
-index f4f505ef20..4987288ef6 100644
+index 0bb5a813f1..efbcb2348f 100644
 --- a/apps/plugins/chessbox/chessbox_pgn.h
 +++ b/apps/plugins/chessbox/chessbox_pgn.h
 @@ -566,6 +566,14 @@
@@ -610992,10 +611263,10 @@ index f4f505ef20..4987288ef6 100644
  /* use touchscreen */
  
 diff --git a/apps/plugins/chessclock.c b/apps/plugins/chessclock.c
-index 971af2d90e..d092991c34 100644
+index 7e344921d5..5a5907d38f 100644
 --- a/apps/plugins/chessclock.c
 +++ b/apps/plugins/chessclock.c
-@@ -384,7 +384,7 @@
+@@ -394,7 +394,7 @@
  #define CHC_SETTINGS_OK     BUTTON_SELECT
  #define CHC_SETTINGS_CANCEL BUTTON_POWER
  
@@ -611005,12 +611276,12 @@ index 971af2d90e..d092991c34 100644
  
  #elif (CONFIG_KEYPAD == MA_PAD)
 diff --git a/apps/plugins/chip8.c b/apps/plugins/chip8.c
-index bf22fcb0b9..bc59da4589 100644
+index 279aab329a..0f2f1b7c85 100644
 --- a/apps/plugins/chip8.c
 +++ b/apps/plugins/chip8.c
-@@ -1326,7 +1326,7 @@ CONFIG_KEYPAD == MROBE500_PAD
- #define CHIP8_KEY9 BUTTON_START
- #define CHIP8_KEYA BUTTON_X
+@@ -1340,7 +1340,7 @@ CONFIG_KEYPAD == MROBE500_PAD
+ #define CHIP8_KEY8 BUTTON_POWER
+ #define CHIP8_KEY9 BUTTON_USER
  
 -#elif CONFIG_KEYPAD == SHANLING_Q1_PAD || CONFIG_KEYPAD == HIBY_R3PROII_PAD || CONFIG_KEYPAD == HIDIZS_AP80MAX_PAD
 +#elif CONFIG_KEYPAD == SHANLING_Q1_PAD || CONFIG_KEYPAD == HIBY_R3PROII_PAD || CONFIG_KEYPAD == HIDIZS_AP80MAX_PAD || CONFIG_KEYPAD == CAYIN_N3PRO_PAD
@@ -611018,7 +611289,7 @@ index bf22fcb0b9..bc59da4589 100644
  
  #else
 diff --git a/apps/plugins/clix.c b/apps/plugins/clix.c
-index 6309cf1e83..ce999f17de 100644
+index 58aaaa4c05..8a67b0db28 100644
 --- a/apps/plugins/clix.c
 +++ b/apps/plugins/clix.c
 @@ -305,7 +305,7 @@
@@ -611031,10 +611302,10 @@ index 6309cf1e83..ce999f17de 100644
  
  #elif CONFIG_KEYPAD == MA_PAD
 diff --git a/apps/plugins/cube.c b/apps/plugins/cube.c
-index 3936bca565..41ccd03563 100644
+index 2159a5f7a9..ac86563bae 100644
 --- a/apps/plugins/cube.c
 +++ b/apps/plugins/cube.c
-@@ -391,7 +391,7 @@
+@@ -392,7 +392,7 @@
  #define CUBE_PAUSE          BUTTON_PLAY
  #define CUBE_HIGHSPEED      BUTTON_BACK
  
@@ -611044,10 +611315,10 @@ index 3936bca565..41ccd03563 100644
  
  #elif CONFIG_KEYPAD == MA_PAD
 diff --git a/apps/plugins/doom/i_video.c b/apps/plugins/doom/i_video.c
-index e5cca93d31..f92cc6be98 100644
+index f88121d478..5c756587a5 100644
 --- a/apps/plugins/doom/i_video.c
 +++ b/apps/plugins/doom/i_video.c
-@@ -616,7 +616,7 @@ void I_ShutdownGraphics(void)
+@@ -617,7 +617,7 @@ void I_ShutdownGraphics(void)
  #define DOOMBUTTON_WEAPON  BUTTON_BACK
  #define DOOMBUTTON_MAP     (BUTTON_BACK|BUTTON_REPEAT)
  
@@ -611057,7 +611328,7 @@ index e5cca93d31..f92cc6be98 100644
  #define DOOMBUTTON_MAP     BUTTON_PREV
  
 diff --git a/apps/plugins/flipit.c b/apps/plugins/flipit.c
-index c33a22a709..86401926ca 100644
+index e58894cd27..1cf6364840 100644
 --- a/apps/plugins/flipit.c
 +++ b/apps/plugins/flipit.c
 @@ -481,7 +481,7 @@
@@ -611070,10 +611341,10 @@ index c33a22a709..86401926ca 100644
  
  #elif CONFIG_KEYPAD == MA_PAD
 diff --git a/apps/plugins/fractals/fractal.h b/apps/plugins/fractals/fractal.h
-index f1f5bee424..e31e34ee15 100644
+index a05a6077dc..f045f08abb 100644
 --- a/apps/plugins/fractals/fractal.h
 +++ b/apps/plugins/fractals/fractal.h
-@@ -491,7 +491,7 @@
+@@ -493,7 +493,7 @@
  #define FRACTAL_PRECISION_DEC   BUTTON_BACK
  #define FRACTAL_RESET           BUTTON_PLAY
  
@@ -611083,10 +611354,10 @@ index f1f5bee424..e31e34ee15 100644
  
  #elif CONFIG_KEYPAD == MA_PAD
 diff --git a/apps/plugins/imageviewer/imageviewer_button.h b/apps/plugins/imageviewer/imageviewer_button.h
-index 7eeb41df86..6ef69e2193 100644
+index 55f1b253ed..f2044ddbd2 100644
 --- a/apps/plugins/imageviewer/imageviewer_button.h
 +++ b/apps/plugins/imageviewer/imageviewer_button.h
-@@ -544,7 +544,7 @@
+@@ -542,7 +542,7 @@
  #define IMGVIEW_MENU        (BUTTON_PLAY|BUTTON_REPEAT)
  #define IMGVIEW_SLIDE_SHOW  BUTTON_PLAY
  
@@ -611096,7 +611367,7 @@ index 7eeb41df86..6ef69e2193 100644
  
  #elif CONFIG_KEYPAD == RG_NANO_PAD
 diff --git a/apps/plugins/invadrox.c b/apps/plugins/invadrox.c
-index 3b12307d0e..455ee4bcf8 100644
+index 0436f14743..35668ca2a7 100644
 --- a/apps/plugins/invadrox.c
 +++ b/apps/plugins/invadrox.c
 @@ -280,7 +280,7 @@ CONFIG_KEYPAD == MROBE500_PAD
@@ -611108,7 +611379,7 @@ index 3b12307d0e..455ee4bcf8 100644
  /* use touchscreen */
  
  #elif CONFIG_KEYPAD == MA_PAD
-@@ -723,6 +723,24 @@ CONFIG_KEYPAD == MROBE500_PAD
+@@ -781,6 +781,24 @@ CONFIG_KEYPAD == MROBE500_PAD
  #define LIVES_X 10
  #define MAX_Y 18
  
@@ -611134,7 +611405,7 @@ index 3b12307d0e..455ee4bcf8 100644
      #error INVADROX: Unsupported LCD type
  #endif
 diff --git a/apps/plugins/jewels.c b/apps/plugins/jewels.c
-index 02953847b1..d2931e64dd 100644
+index b2665fe7b9..9f9c3d17ac 100644
 --- a/apps/plugins/jewels.c
 +++ b/apps/plugins/jewels.c
 @@ -366,7 +366,7 @@ CONFIG_KEYPAD == MROBE500_PAD
@@ -611147,10 +611418,10 @@ index 02953847b1..d2931e64dd 100644
  
  #elif CONFIG_KEYPAD == MA_PAD
 diff --git a/apps/plugins/lib/keymaps.h b/apps/plugins/lib/keymaps.h
-index b67a7aeabe..6a78206be9 100644
+index bccc54d596..5620f1de98 100644
 --- a/apps/plugins/lib/keymaps.h
 +++ b/apps/plugins/lib/keymaps.h
-@@ -249,7 +249,7 @@
+@@ -246,7 +246,7 @@
  #define BTN_FIRE        BUTTON_SELECT
  #define BTN_PAUSE       BUTTON_POWER
  
@@ -611159,7 +611430,7 @@ index b67a7aeabe..6a78206be9 100644
  #define BTN_FIRE        BUTTON_CENTER
  #define BTN_PAUSE       BUTTON_POWER
  #define BTN_HAVE_DIAGONAL
-@@ -319,6 +319,7 @@
+@@ -324,6 +324,7 @@
        (CONFIG_KEYPAD != SHANLING_Q1_PAD) && \
        (CONFIG_KEYPAD != HIBY_R3PROII_PAD) && \
        (CONFIG_KEYPAD != HIDIZS_AP80MAX_PAD) && \
@@ -611168,10 +611439,10 @@ index b67a7aeabe..6a78206be9 100644
  #define BTN_FIRE       BUTTON_BOTTOMLEFT
  #define BTN_PAUSE      BUTTON_TOPLEFT
 diff --git a/apps/plugins/lib/pluginlib_actions.c b/apps/plugins/lib/pluginlib_actions.c
-index 6dadfbc784..aa07ef7b1a 100644
+index 1cefbfcd07..85c6c7819b 100644
 --- a/apps/plugins/lib/pluginlib_actions.c
 +++ b/apps/plugins/lib/pluginlib_actions.c
-@@ -302,6 +302,23 @@ const struct button_mapping pla_main_ctx[] =
+@@ -305,6 +305,23 @@ const struct button_mapping pla_main_ctx[] =
      { PLA_DOWN_REPEAT,      BUTTON_DOWN|BUTTON_REPEAT,          BUTTON_NONE },
      { PLA_LEFT_REPEAT,      BUTTON_LEFT|BUTTON_REPEAT,          BUTTON_NONE },
      { PLA_RIGHT_REPEAT,     BUTTON_RIGHT|BUTTON_REPEAT,         BUTTON_NONE },
@@ -611195,7 +611466,7 @@ index 6dadfbc784..aa07ef7b1a 100644
  #else
  #   ifndef HAVE_TOUCHSCREEN
  #       error pluginlib_actions: No directions defined
-@@ -529,6 +546,20 @@ const struct button_mapping pla_main_ctx[] =
+@@ -534,6 +551,20 @@ const struct button_mapping pla_main_ctx[] =
      {PLA_SELECT,            BUTTON_SELECT,                      BUTTON_NONE},
      {PLA_SELECT_REL,        BUTTON_SELECT|BUTTON_REL,           BUTTON_SELECT},
      {PLA_SELECT_REPEAT,     BUTTON_SELECT|BUTTON_REPEAT,        BUTTON_NONE},
@@ -611217,7 +611488,7 @@ index 6dadfbc784..aa07ef7b1a 100644
      {PLA_EXIT,              BUTTON_POWER,                       BUTTON_NONE},
  #elif (CONFIG_KEYPAD == MA_PAD)
 diff --git a/apps/plugins/midi/midiplay.c b/apps/plugins/midi/midiplay.c
-index ee5b1f13f9..e9bafa06d5 100644
+index 879ed0a06c..dfa76953eb 100644
 --- a/apps/plugins/midi/midiplay.c
 +++ b/apps/plugins/midi/midiplay.c
 @@ -316,7 +316,7 @@
@@ -611230,10 +611501,10 @@ index ee5b1f13f9..e9bafa06d5 100644
  
  #elif CONFIG_KEYPAD == MA_PAD
 diff --git a/apps/plugins/minesweeper.c b/apps/plugins/minesweeper.c
-index 6e50e12ab0..a63cd90b84 100644
+index 126be4cff6..7bb4b43f6c 100644
 --- a/apps/plugins/minesweeper.c
 +++ b/apps/plugins/minesweeper.c
-@@ -441,7 +441,7 @@ CONFIG_KEYPAD == MROBE500_PAD
+@@ -438,7 +438,7 @@ CONFIG_KEYPAD == MROBE500_PAD
  #   define MINESWP_DISCOVER     (BUTTON_MENU|BUTTON_REPEAT)
  #   define MINESWP_INFO         BUTTON_MENU
  
@@ -611243,7 +611514,7 @@ index 6e50e12ab0..a63cd90b84 100644
  
  #elif CONFIG_KEYPAD == RG_NANO_PAD
 diff --git a/apps/plugins/mp3_encoder.c b/apps/plugins/mp3_encoder.c
-index 5d3c525e8c..0626d1bd99 100644
+index 9c1679c745..c84659a6db 100644
 --- a/apps/plugins/mp3_encoder.c
 +++ b/apps/plugins/mp3_encoder.c
 @@ -2578,7 +2578,7 @@ CONFIG_KEYPAD == MROBE500_PAD
@@ -611256,7 +611527,7 @@ index 5d3c525e8c..0626d1bd99 100644
  
  #elif CONFIG_KEYPAD == MA_PAD
 diff --git a/apps/plugins/mpegplayer/mpeg_settings.c b/apps/plugins/mpegplayer/mpeg_settings.c
-index c3db0336ec..ec8c609049 100644
+index b3ea863d41..19eb4d432d 100644
 --- a/apps/plugins/mpegplayer/mpeg_settings.c
 +++ b/apps/plugins/mpegplayer/mpeg_settings.c
 @@ -352,7 +352,7 @@ struct mpeg_settings settings;
@@ -611268,7 +611539,7 @@ index c3db0336ec..ec8c609049 100644
  #define MPEG_START_TIME_EXIT        BUTTON_POWER
  
  #elif CONFIG_KEYPAD == RG_NANO_PAD
-@@ -430,6 +430,7 @@ static struct configdata config[] =
+@@ -438,6 +438,7 @@ static struct configdata config[] =
      {TYPE_INT, 0, 2, { .int_p = &settings.channel_modes }, "Channel modes",
       NULL},
      {TYPE_INT, 0, 2, { .int_p = &settings.crossfeed }, "Crossfeed", NULL},
@@ -611276,7 +611547,7 @@ index c3db0336ec..ec8c609049 100644
      {TYPE_INT, 0, 2, { .int_p = &settings.equalizer }, "Equalizer", NULL},
      {TYPE_INT, 0, 2, { .int_p = &settings.dithering }, "Dithering", NULL},
      {TYPE_INT, 0, 2, { .int_p = &settings.play_mode }, "Play mode", NULL},
-@@ -577,6 +578,11 @@ static void sync_audio_setting(int setting, bool global)
+@@ -585,6 +586,11 @@ static void sync_audio_setting(int setting, bool global)
                                     CROSSFEED_TYPE_NONE);
          break;
  
@@ -611288,7 +611559,7 @@ index c3db0336ec..ec8c609049 100644
      case MPEG_AUDIO_EQUALIZER:
          rb->dsp_eq_enable((global || settings.equalizer) ?
                            rb->global_settings->eq_enabled : false);
-@@ -597,6 +603,7 @@ static void sync_audio_settings(bool global)
+@@ -605,6 +611,7 @@ static void sync_audio_settings(bool global)
          MPEG_AUDIO_TONE_CONTROLS,
          MPEG_AUDIO_CHANNEL_MODES,
          MPEG_AUDIO_CROSSFEED,
@@ -611296,7 +611567,7 @@ index c3db0336ec..ec8c609049 100644
          MPEG_AUDIO_EQUALIZER,
          MPEG_AUDIO_DITHERING,
      };
-@@ -1237,6 +1244,7 @@ static void audio_options(void)
+@@ -1245,6 +1252,7 @@ static void audio_options(void)
                          ID2P(LANG_TONE_CONTROLS),
                          ID2P(LANG_CHANNEL_CONFIGURATION),
                          ID2P(LANG_CROSSFEED),
@@ -611304,7 +611575,7 @@ index c3db0336ec..ec8c609049 100644
                          ID2P(LANG_EQUALIZER),
                          ID2P(LANG_DITHERING));
  
-@@ -1267,6 +1275,12 @@ static void audio_options(void)
+@@ -1275,6 +1283,12 @@ static void audio_options(void)
              sync_audio_setting(result, false);
              break;
  
@@ -611317,7 +611588,7 @@ index c3db0336ec..ec8c609049 100644
          case MPEG_AUDIO_EQUALIZER:
              mpeg_set_option(rb->str(LANG_EQUALIZER), &settings.equalizer, RB_INT,
                              globaloff, 2, NULL);
-@@ -1385,6 +1399,7 @@ void init_settings(const char* filename)
+@@ -1393,6 +1407,7 @@ void init_settings(const char* filename)
      settings.tone_controls = false;
      settings.channel_modes = false;
      settings.crossfeed = false;
@@ -611346,7 +611617,7 @@ index b1704ef707..e95134d7b2 100644
      int dithering;
      /* Backlight options */
 diff --git a/apps/plugins/mpegplayer/mpegplayer.c b/apps/plugins/mpegplayer/mpegplayer.c
-index 869d691574..3e2a6c9602 100644
+index d788045f00..b18defe826 100644
 --- a/apps/plugins/mpegplayer/mpegplayer.c
 +++ b/apps/plugins/mpegplayer/mpegplayer.c
 @@ -485,7 +485,7 @@ CONFIG_KEYPAD == SANSA_M200_PAD
@@ -611359,10 +611630,10 @@ index 869d691574..3e2a6c9602 100644
  
  #elif CONFIG_KEYPAD == RG_NANO_PAD
 diff --git a/apps/plugins/oscilloscope.c b/apps/plugins/oscilloscope.c
-index d8b3c74eaa..d046f9eb1f 100644
+index b07c8d0437..5befad01f2 100644
 --- a/apps/plugins/oscilloscope.c
 +++ b/apps/plugins/oscilloscope.c
-@@ -549,7 +549,7 @@
+@@ -552,7 +552,7 @@
  #define OSCILLOSCOPE_VOL_UP         BUTTON_UP
  #define OSCILLOSCOPE_VOL_DOWN       BUTTON_DOWN
  
@@ -611372,10 +611643,10 @@ index d8b3c74eaa..d046f9eb1f 100644
  
  #elif CONFIG_KEYPAD == RG_NANO_PAD
 diff --git a/apps/plugins/pacbox/pacbox.h b/apps/plugins/pacbox/pacbox.h
-index 86fbeb8ef1..958920aebd 100644
+index 6dd8e87903..9c52e1f10e 100644
 --- a/apps/plugins/pacbox/pacbox.h
 +++ b/apps/plugins/pacbox/pacbox.h
-@@ -386,7 +386,7 @@
+@@ -388,7 +388,7 @@
  #define PACMAN_1UP      BUTTON_VOL_UP
  #define PACMAN_COIN     BUTTON_PLAY
  
@@ -611385,10 +611656,10 @@ index 86fbeb8ef1..958920aebd 100644
  #define PACMAN_DOWN     BUTTON_BOTTOMMIDDLE
  #define PACMAN_LEFT     BUTTON_MIDLEFT
 diff --git a/apps/plugins/pegbox.c b/apps/plugins/pegbox.c
-index 3572320a3f..6b0b15f08a 100644
+index 9c08112ca1..8524c41203 100644
 --- a/apps/plugins/pegbox.c
 +++ b/apps/plugins/pegbox.c
-@@ -710,7 +710,7 @@ CONFIG_KEYPAD == MROBE500_PAD
+@@ -693,7 +693,7 @@ CONFIG_KEYPAD == MROBE500_PAD
  #define LVL_UP_TEXT "UP+MENU"
  #define LVL_DOWN_TEXT "DOWN+MENU"
  
@@ -611398,7 +611669,7 @@ index 3572320a3f..6b0b15f08a 100644
  
  #elif CONFIG_KEYPAD == RG_NANO_PAD
 diff --git a/apps/plugins/pictureflow/pictureflow.c b/apps/plugins/pictureflow/pictureflow.c
-index bba1a5d70a..1f18798783 100644
+index 6ab519bd54..f551713ce3 100644
 --- a/apps/plugins/pictureflow/pictureflow.c
 +++ b/apps/plugins/pictureflow/pictureflow.c
 @@ -69,7 +69,8 @@ static fb_data *lcd_fb;
@@ -611419,10 +611690,10 @@ index bba1a5d70a..1f18798783 100644
 +    {PF_BACK,         BUTTON_TOPLEFT,             BUTTON_NONE},
 +    {PF_MENU,         BUTTON_TOPRIGHT|BUTTON_REL, BUTTON_TOPRIGHT},
  #endif
- #if CONFIG_KEYPAD == PHILIPS_HDD1630_PAD || \
-     CONFIG_KEYPAD == GIGABEAT_PAD || CONFIG_KEYPAD == GIGABEAT_S_PAD || \
-@@ -2057,33 +2059,148 @@ bool retrieve_id3(struct mp3entry *id3, const char* file)
-     return rb->get_metadata(id3, -1, file);
+ #if CONFIG_KEYPAD == CREATIVEZV_PAD || CONFIG_KEYPAD == CREATIVEZVM_PAD || \
+     CONFIG_KEYPAD == PHILIPS_HDD1630_PAD || \
+@@ -2158,33 +2160,148 @@ static bool find_track_albumart(struct mp3entry *id3, char *buf, int buflen,
+     return false;
  }
  
 +/**
@@ -611520,13 +611791,13 @@ index bba1a5d70a..1f18798783 100644
    Determine filename of the album art for the given slide_index and
    store the result in buf.
 -  The algorithm looks for the first track of the given album uses
--  find_albumart to find the filename.
+-  find_track_albumart to find the filename.
 +  Walk the album's tracks and use the first one that has a cover: a
 +  folder/track art file first, then embedded art (written to the plugin
 +  cache so the image loader can read it).
   */
  static bool get_albumart_for_index_from_db(const int slide_index, char *buf,
-                                     int buflen)
+                                     int buflen, struct albumart_t *aa)
  {
 -    bool ret;
      char tcs_buf[TAGCACHE_BUFSZ];
@@ -611546,7 +611817,7 @@ index bba1a5d70a..1f18798783 100644
  
 -    ret = rb->tagcache_get_next(&tcs, tcs_buf, tcs_bufsz) &&
 -          retrieve_id3(&id3, tcs.result) &&
--          search_albumart_files(&id3, ":", buf, buflen);
+-          find_track_albumart(&id3, buf, buflen, aa);
 +    embedded[0] = '\0';
 +
 +    while (rb->tagcache_get_next(&tcs, tcs_buf, tcs_bufsz))
@@ -611578,10 +611849,10 @@ index bba1a5d70a..1f18798783 100644
  }
  
 diff --git a/apps/plugins/pong.c b/apps/plugins/pong.c
-index d044563cd7..c2ca1f87da 100644
+index 2a4aba8d78..a020be217c 100644
 --- a/apps/plugins/pong.c
 +++ b/apps/plugins/pong.c
-@@ -317,7 +317,7 @@ CONFIG_KEYPAD == MROBE500_PAD
+@@ -316,7 +316,7 @@ CONFIG_KEYPAD == MROBE500_PAD
  #define PONG_RIGHT_UP   BUTTON_BACK
  #define PONG_RIGHT_DOWN BUTTON_RIGHT
  
@@ -611591,10 +611862,10 @@ index d044563cd7..c2ca1f87da 100644
  
  #elif CONFIG_KEYPAD == MA_PAD
 diff --git a/apps/plugins/reversi/reversi-gui.h b/apps/plugins/reversi/reversi-gui.h
-index cc8b305825..68701804c0 100644
+index 20e6179773..4ef04750de 100644
 --- a/apps/plugins/reversi/reversi-gui.h
 +++ b/apps/plugins/reversi/reversi-gui.h
-@@ -351,7 +351,7 @@
+@@ -349,7 +349,7 @@
  #define REVERSI_BUTTON_MAKE_MOVE   BUTTON_SELECT
  #define REVERSI_BUTTON_MENU        BUTTON_MENU
  
@@ -611604,10 +611875,10 @@ index cc8b305825..68701804c0 100644
  
  #elif (CONFIG_KEYPAD == MA_PAD)
 diff --git a/apps/plugins/rockblox.c b/apps/plugins/rockblox.c
-index ac23ff7b6f..c011053012 100644
+index 66d2d28c4d..6c77b74049 100644
 --- a/apps/plugins/rockblox.c
 +++ b/apps/plugins/rockblox.c
-@@ -457,7 +457,7 @@
+@@ -454,7 +454,7 @@
  #define ROCKBLOX_RESTART        BUTTON_BACK
  #define ROCKBLOX_SCROLL_ENABLED 1
  
@@ -611616,7 +611887,7 @@ index ac23ff7b6f..c011053012 100644
  /* use touchscreen */
  
  #elif CONFIG_KEYPAD == MA_PAD
-@@ -593,6 +593,23 @@
+@@ -615,6 +615,23 @@
  #define PREVIEW_X 258
  #define PREVIEW_Y 480
  
@@ -611641,7 +611912,7 @@ index ac23ff7b6f..c011053012 100644
  
  #define BLOCK_WIDTH 19
 diff --git a/apps/plugins/rockboy/rockboy.c b/apps/plugins/rockboy/rockboy.c
-index fb822996e3..fb8108b9bf 100644
+index cfdbd20ea2..d6229f5b9f 100644
 --- a/apps/plugins/rockboy/rockboy.c
 +++ b/apps/plugins/rockboy/rockboy.c
 @@ -457,7 +457,7 @@ static void setoptions (void)
@@ -611654,7 +611925,7 @@ index fb822996e3..fb8108b9bf 100644
  
  #elif CONFIG_KEYPAD == MA_PAD
 diff --git a/apps/plugins/rockpaint.c b/apps/plugins/rockpaint.c
-index b0731afb38..4886450ad6 100644
+index 0205b01478..e066918c21 100644
 --- a/apps/plugins/rockpaint.c
 +++ b/apps/plugins/rockpaint.c
 @@ -392,7 +392,7 @@
@@ -611667,10 +611938,10 @@ index b0731afb38..4886450ad6 100644
  
  #elif CONFIG_KEYPAD == EROSQ_PAD
 diff --git a/apps/plugins/sliding_puzzle.c b/apps/plugins/sliding_puzzle.c
-index b3a940bfda..46ab4d6294 100644
+index 61935062b2..5a788a74f1 100644
 --- a/apps/plugins/sliding_puzzle.c
 +++ b/apps/plugins/sliding_puzzle.c
-@@ -347,7 +347,7 @@ CONFIG_KEYPAD == MROBE500_PAD
+@@ -356,7 +356,7 @@ CONFIG_KEYPAD == MROBE500_PAD
  #define PUZZLE_SHUFFLE  BUTTON_BACK
  #define PUZZLE_PICTURE  BUTTON_PLAY
  
@@ -611680,7 +611951,7 @@ index b3a940bfda..46ab4d6294 100644
  
  #elif CONFIG_KEYPAD == MA_PAD
 diff --git a/apps/plugins/snake.c b/apps/plugins/snake.c
-index 3eb08271cb..72763950a8 100644
+index 0d1b5c5fe0..de24d71ca5 100644
 --- a/apps/plugins/snake.c
 +++ b/apps/plugins/snake.c
 @@ -304,7 +304,7 @@ dir is the current direction of the snake - 0=up, 1=right, 2=down, 3=left;
@@ -611693,7 +611964,7 @@ index 3eb08271cb..72763950a8 100644
  
  #elif CONFIG_KEYPAD == MA_PAD
 diff --git a/apps/plugins/snake2.c b/apps/plugins/snake2.c
-index cc8eb06e35..05ed4ee375 100644
+index 256022941e..c8510cc177 100644
 --- a/apps/plugins/snake2.c
 +++ b/apps/plugins/snake2.c
 @@ -448,7 +448,7 @@ CONFIG_KEYPAD == MROBE500_PAD
@@ -611706,10 +611977,10 @@ index cc8eb06e35..05ed4ee375 100644
  
  #elif CONFIG_KEYPAD == MA_PAD
 diff --git a/apps/plugins/sokoban.c b/apps/plugins/sokoban.c
-index 5a539fd9ef..bbd788005e 100644
+index fcfb13bbe5..dd7115c28c 100644
 --- a/apps/plugins/sokoban.c
 +++ b/apps/plugins/sokoban.c
-@@ -680,7 +680,7 @@
+@@ -679,7 +679,7 @@
  #define BUTTON_SAVE        BUTTON_BACK
  #define BUTTON_SAVE_NAME   "BACK"
  
@@ -611719,10 +611990,10 @@ index 5a539fd9ef..bbd788005e 100644
  
  #elif CONFIG_KEYPAD == MA_PAD
 diff --git a/apps/plugins/solitaire.c b/apps/plugins/solitaire.c
-index 17e24cbc54..b499a557bf 100644
+index 8b0e3b47ac..60b920fc11 100644
 --- a/apps/plugins/solitaire.c
 +++ b/apps/plugins/solitaire.c
-@@ -722,7 +722,7 @@ CONFIG_KEYPAD == MROBE500_PAD
+@@ -721,7 +721,7 @@ CONFIG_KEYPAD == MROBE500_PAD
  #   define HK_CUR2STACK     "HOLD SELECT"
  #   define HK_REM2STACK     "VOL+"
  
@@ -611732,7 +612003,7 @@ index 17e24cbc54..b499a557bf 100644
  
  #elif CONFIG_KEYPAD == RG_NANO_PAD
 diff --git a/apps/plugins/spacerocks.c b/apps/plugins/spacerocks.c
-index 56bae2125b..f155c127bb 100644
+index 3d61300e98..96a80309ae 100644
 --- a/apps/plugins/spacerocks.c
 +++ b/apps/plugins/spacerocks.c
 @@ -362,7 +362,7 @@
@@ -611745,10 +612016,10 @@ index 56bae2125b..f155c127bb 100644
  
  #elif CONFIG_KEYPAD == MA_PAD
 diff --git a/apps/plugins/star.c b/apps/plugins/star.c
-index 92b56447d2..714ade11e5 100644
+index a53936d1f7..097cf0d424 100644
 --- a/apps/plugins/star.c
 +++ b/apps/plugins/star.c
-@@ -650,7 +650,7 @@
+@@ -667,7 +667,7 @@
  #define STAR_LEVEL_DOWN_NAME "VOL-"
  #define STAR_LEVEL_REPEAT_NAME "BACK"
  
@@ -611758,10 +612029,10 @@ index 92b56447d2..714ade11e5 100644
  #define STAR_QUIT_NAME      "POWER"
  
 diff --git a/apps/plugins/sudoku/sudoku.h b/apps/plugins/sudoku/sudoku.h
-index 410d15acf0..d5955efc03 100644
+index df7b32f866..fc3d0c8232 100644
 --- a/apps/plugins/sudoku/sudoku.h
 +++ b/apps/plugins/sudoku/sudoku.h
-@@ -458,7 +458,7 @@
+@@ -454,7 +454,7 @@
  #define SUDOKU_BUTTON_TOGGLE     BUTTON_PLAY
  #define SUDOKU_BUTTON_POSSIBLE   BUTTON_BACK
  
@@ -611784,10 +612055,10 @@ index b5999b672a..9320569473 100644
  #define TOUCHSCREEN_TOGGLE BUTTON_PLAY
  #elif (CONFIG_KEYPAD == ANDROID_PAD)
 diff --git a/apps/plugins/text_viewer/tv_button.h b/apps/plugins/text_viewer/tv_button.h
-index c42afdc91b..bede29aec6 100644
+index 2fda475b0b..409ebdcf2b 100644
 --- a/apps/plugins/text_viewer/tv_button.h
 +++ b/apps/plugins/text_viewer/tv_button.h
-@@ -560,7 +560,7 @@
+@@ -559,7 +559,7 @@
  #define TV_LINE_DOWN    BUTTON_SCROLL_FWD
  #define TV_BOOKMARK     BUTTON_PLAY
  
@@ -611797,7 +612068,7 @@ index c42afdc91b..bede29aec6 100644
  
  #elif CONFIG_KEYPAD == MA_PAD
 diff --git a/apps/plugins/vu_meter.c b/apps/plugins/vu_meter.c
-index 1789b9bb89..7ecc382d6c 100644
+index 7941fdb67b..06590b8019 100644
 --- a/apps/plugins/vu_meter.c
 +++ b/apps/plugins/vu_meter.c
 @@ -443,7 +443,7 @@
@@ -611810,10 +612081,10 @@ index 1789b9bb89..7ecc382d6c 100644
  
  #elif CONFIG_KEYPAD == MA_PAD
 diff --git a/apps/plugins/wormlet.c b/apps/plugins/wormlet.c
-index 065769e7ea..033cabeeb0 100644
+index 5b42945b7c..527bc711ed 100644
 --- a/apps/plugins/wormlet.c
 +++ b/apps/plugins/wormlet.c
-@@ -396,7 +396,7 @@ CONFIG_KEYPAD == MROBE500_PAD
+@@ -397,7 +397,7 @@ CONFIG_KEYPAD == MROBE500_PAD
  #define BTN_QUIT        BUTTON_POWER
  #define BTN_STOPRESET   BUTTON_BACK
  
@@ -611822,17 +612093,17 @@ index 065769e7ea..033cabeeb0 100644
  /* use touchscreen */
  
  #elif CONFIG_KEYPAD == MA_PAD
-@@ -525,7 +525,7 @@ CONFIG_KEYPAD == MROBE500_PAD
+@@ -536,7 +536,7 @@ CONFIG_KEYPAD == MROBE500_PAD
  #elif ((LCD_WIDTH == 240) && (LCD_HEIGHT == 240)) || \
-     ((LCD_WIDTH == 320) && (LCD_HEIGHT == 240)) || \
+     (((LCD_WIDTH == 320) || (LCD_WIDTH == 400)) && (LCD_HEIGHT == 240)) || \
      ((LCD_WIDTH == 240) && ((LCD_HEIGHT == 320) || (LCD_HEIGHT == 400))) || \
--    ((LCD_WIDTH == 360) && ((LCD_HEIGHT == 400) || (LCD_HEIGHT == 640)))
-+    ((LCD_WIDTH == 360) && ((LCD_HEIGHT == 400) || (LCD_HEIGHT == 480) || (LCD_HEIGHT == 640)))
+-    ((LCD_WIDTH == 360) && ((LCD_HEIGHT == 400) || (LCD_HEIGHT == 640))) || \
++    ((LCD_WIDTH == 360) && ((LCD_HEIGHT == 400) || (LCD_HEIGHT == 480) || (LCD_HEIGHT == 640))) || \
+     ((LCD_WIDTH == 480) && (LCD_HEIGHT == 272))
  #define FOOD_SIZE 7
  #define ARGH_SIZE 8
- #define SPEED 4
 diff --git a/apps/plugins/xobox.c b/apps/plugins/xobox.c
-index d29ac579b2..3ca7f0dee0 100644
+index 2795246739..d8c7df7291 100644
 --- a/apps/plugins/xobox.c
 +++ b/apps/plugins/xobox.c
 @@ -350,7 +350,7 @@ CONFIG_KEYPAD == MROBE500_PAD
@@ -611845,7 +612116,7 @@ index d29ac579b2..3ca7f0dee0 100644
  
  #elif CONFIG_KEYPAD == RG_NANO_PAD
 diff --git a/apps/plugins/zxbox/keymaps.h b/apps/plugins/zxbox/keymaps.h
-index d2ffb33fe6..8844910141 100644
+index 4c43ce12c4..0c8ed31ecc 100644
 --- a/apps/plugins/zxbox/keymaps.h
 +++ b/apps/plugins/zxbox/keymaps.h
 @@ -282,7 +282,7 @@
@@ -611918,10 +612189,10 @@ index cb00fef74f..aa0915ccfd 100644
               * for cell; page three completes Latin-1 and adds the accented
               * letters common to the other European locales. The space bar
 diff --git a/apps/root_menu.c b/apps/root_menu.c
-index 918669b245..7477970b24 100644
+index 3051572576..07f2e90736 100644
 --- a/apps/root_menu.c
 +++ b/apps/root_menu.c
-@@ -330,6 +330,32 @@ static int recscrn(void* param)
+@@ -335,6 +335,32 @@ static int recscrn(void* param)
      return GO_TO_ROOT;
  }
  #endif
@@ -611954,7 +612225,7 @@ index 918669b245..7477970b24 100644
  static int wpsscrn(void* param)
  {
      int ret_val = GO_TO_PREVIOUS;
-@@ -471,12 +497,42 @@ extern struct menu_item_ex
+@@ -476,12 +502,42 @@ extern struct menu_item_ex
          playlist_options,
          info_menu,
          system_menu;
@@ -611998,7 +612269,7 @@ index 918669b245..7477970b24 100644
      [GO_TO_MAINMENU] =      { miscscrn, (struct menu_item_ex*)&main_menu_,
                                                              &manage_settings },
  
-@@ -490,9 +546,18 @@ static const struct root_items items[] = {
+@@ -495,9 +551,18 @@ static const struct root_items items[] = {
  
      [GO_TO_RECENTBMARKS] =  { load_bmarks, NULL, &bookmark_settings_menu },
      [GO_TO_BROWSEPLUGINS] = { miscscrn, &plugin_menu, NULL },
@@ -612017,7 +612288,7 @@ index 918669b245..7477970b24 100644
      [GO_TO_SYSTEM_SCREEN] = { miscscrn, &info_menu, &system_menu },
      [GO_TO_SHORTCUTMENU] = { do_shortcut_menu, NULL, NULL },
  
-@@ -563,6 +628,12 @@ static struct menu_table menu_table[] = {
+@@ -581,6 +646,12 @@ static struct menu_table menu_table[] = {
      { "radio", &fm },
  #endif
      { "playlists", &playlists },
@@ -612030,7 +612301,7 @@ index 918669b245..7477970b24 100644
      { "plugins", &rocks_browser },
      { "system_menu", &system_menu_ },
      { "shortcuts", &shortcut_menu },
-@@ -641,6 +712,65 @@ char* root_menu_write_to_cfg(void* setting, char*buf, int buf_len)
+@@ -662,6 +733,65 @@ char* root_menu_write_to_cfg(void* setting, char*buf, int buf_len)
      return buf;
  }
  
@@ -612096,7 +612367,7 @@ index 918669b245..7477970b24 100644
  void root_menu_set_default(void* setting, void* defaultval)
  {
      unsigned i;
-@@ -843,6 +973,25 @@ static int load_plugin_screen(char *key)
+@@ -864,6 +994,25 @@ static int load_plugin_screen(char *key)
      return ret_val;
  }
  
@@ -612122,7 +612393,7 @@ index 918669b245..7477970b24 100644
  static void ignore_back_button_stub(bool ignore)
  {
  #if (CONFIG_PLATFORM&PLATFORM_ANDROID)
-@@ -1080,3 +1229,26 @@ load_next_screen: /* load_screen is inlined */
+@@ -1101,3 +1250,26 @@ load_next_screen: /* load_screen is inlined */
      }
  
  }
@@ -612199,10 +612470,10 @@ index 59a7c25806..688f994f7c 100644
      {
          screen->clear_display();
 diff --git a/apps/settings.c b/apps/settings.c
-index f9b170a52d..e999825baa 100644
+index 30899172d5..d4f6f2121e 100644
 --- a/apps/settings.c
 +++ b/apps/settings.c
-@@ -854,6 +854,9 @@ void sound_settings_apply(void)
+@@ -895,6 +895,9 @@ void sound_settings_apply(void)
  #ifdef AUDIOHW_HAVE_POWER_MODE
      sound_set(SOUND_POWER_MODE, global_settings.power_mode);
  #endif
@@ -612212,7 +612483,7 @@ index f9b170a52d..e999825baa 100644
  #ifdef AUDIOHW_HAVE_EQ
      int b;
  
-@@ -1077,6 +1080,24 @@ void settings_apply(bool read_disk)
+@@ -1118,6 +1121,24 @@ void settings_apply(bool read_disk)
                                     global_settings.crossfeed_hf_attenuation,
                                     global_settings.crossfeed_hf_cutoff);
  
@@ -612238,7 +612509,7 @@ index f9b170a52d..e999825baa 100644
      dsp_eq_enable(global_settings.eq_enabled);
      dsp_set_eq_precut(global_settings.eq_precut);
 diff --git a/apps/settings.h b/apps/settings.h
-index 5a0f4f83e3..1a06d5a0f5 100644
+index 9c2aa87362..283435ec98 100644
 --- a/apps/settings.h
 +++ b/apps/settings.h
 @@ -401,6 +401,27 @@ struct user_settings
@@ -612314,10 +612585,10 @@ index 5a0f4f83e3..1a06d5a0f5 100644
  #ifdef HAVE_PERCEPTUAL_VOLUME
      int volume_adjust_mode;
 diff --git a/apps/settings_list.c b/apps/settings_list.c
-index 24edac9bb7..17b120ac4e 100644
+index 1039cffe70..00c821b6bf 100644
 --- a/apps/settings_list.c
 +++ b/apps/settings_list.c
-@@ -645,7 +645,124 @@ static void crossfeed_cross_set(int val)
+@@ -662,7 +662,124 @@ static void crossfeed_cross_set(int val)
     (void)val;
     dsp_set_crossfeed_cross_params(global_settings.crossfeed_cross_gain,
                                    global_settings.crossfeed_hf_attenuation,
@@ -612443,7 +612714,7 @@ index 24edac9bb7..17b120ac4e 100644
  }
  
  static void surround_set_factor(int val)
-@@ -1072,6 +1189,23 @@ static void hp_lo_select_apply(int arg)
+@@ -1089,6 +1206,23 @@ static void hp_lo_select_apply(int arg)
  const struct settings_list settings[] = {
  /* system_status settings .resume.cfg */
      SYSTEM_STATUS_SOUND(F_NO_WRAP, volume, LANG_VOLUME, "volume", SOUND_VOLUME),
@@ -612467,7 +612738,7 @@ index 24edac9bb7..17b120ac4e 100644
  #ifdef HAVE_PITCHCONTROL
      SYSTEM_STATUS(F_SOUNDSETTING, resume_pitch, PITCH_SPEED_100, "pitch"),
      SYSTEM_STATUS(F_SOUNDSETTING, resume_speed, PITCH_SPEED_100, "speed"),
-@@ -1199,7 +1333,10 @@ const struct settings_list settings[] = {
+@@ -1216,7 +1350,10 @@ const struct settings_list settings[] = {
  
  #ifdef AUDIOHW_HAVE_FILTER_ROLL_OFF
      CHOICE_SETTING(F_SOUNDSETTING, roll_off, LANG_FILTER_ROLL_OFF, 0,
@@ -612479,7 +612750,7 @@ index 24edac9bb7..17b120ac4e 100644
                     "roll_off", "linear fast,linear slow,minimum fast,minimum slow,apodizing 1,apodizing 2,hybrid fast,brick wall", sound_set_filter_roll_off,
                     8, ID2P(LANG_FILTER_LINEAR_FAST), ID2P(LANG_FILTER_LINEAR_SLOW), ID2P(LANG_FILTER_MINIMUM_FAST), ID2P(LANG_FILTER_MINIMUM_SLOW),
                     ID2P(LANG_FILTER_APODIZING_1), ID2P(LANG_FILTER_APODIZING_2), ID2P(LANG_FILTER_HYBRID_FAST), ID2P(LANG_FILTER_BRICK_WALL)),
-@@ -1225,6 +1362,12 @@ const struct settings_list settings[] = {
+@@ -1242,6 +1379,12 @@ const struct settings_list settings[] = {
                     2, ID2P(LANG_DAC_POWER_HIGH), ID2P(LANG_DAC_POWER_LOW)),
  #endif
  
@@ -612492,7 +612763,7 @@ index 24edac9bb7..17b120ac4e 100644
      /* playback */
      OFFON_SETTING(F_CB_ON_SELECT_ONLY|F_CB_ONLY_IF_CHANGED, playlist_shuffle,
                    LANG_SHUFFLE, false, "shuffle", shuffle_playlist_callback),
-@@ -1369,6 +1512,11 @@ const struct settings_list settings[] = {
+@@ -1386,6 +1529,11 @@ const struct settings_list settings[] = {
      CHOICE_SETTING(0, timeformat, LANG_TIMEFORMAT, 0,
          "time format", "24hour,12hour", NULL, 2,
          ID2P(LANG_24_HOUR_CLOCK), ID2P(LANG_12_HOUR_CLOCK)),
@@ -612501,10 +612772,10 @@ index 24edac9bb7..17b120ac4e 100644
 +    OFFON_SETTING(0, ui_dark_mode, LANG_CUSTOM_FONT, false, "ui dark mode", NULL),
 +    INT_SETTING(0, ui_backdrop, LANG_N3_BACKDROP, 0, "ui backdrop", UNIT_INT,
 +                0, 7, 1, NULL, NULL, NULL),
-     OFFON_SETTING(0,show_icons, LANG_SHOW_ICONS ,true,"show icons", NULL),
+     OFFON_SETTING(F_THEMESETTING,show_icons, LANG_SHOW_ICONS ,true,"show icons", NULL),
      /* system */
      INT_SETTING(F_TIME_SETTING, poweroff, LANG_POWEROFF_IDLE, 10,
-@@ -1964,6 +2112,74 @@ const struct settings_list settings[] = {
+@@ -1981,6 +2129,74 @@ const struct settings_list settings[] = {
                         "crossfeed hf cutoff", UNIT_HERTZ, 500, 2000, 100,
                         NULL, NULL, crossfeed_cross_set),
  
@@ -612580,7 +612851,7 @@ index 24edac9bb7..17b120ac4e 100644
      OFFON_SETTING(F_EQSETTING, eq_enabled, LANG_EQUALIZER_ENABLED, false,
                    "eq enabled", eq_enabled_option_callback),
 diff --git a/apps/tagcache.c b/apps/tagcache.c
-index e33bc9330e..5485fe4a96 100644
+index 365f44aebf..6ab8e6e535 100644
 --- a/apps/tagcache.c
 +++ b/apps/tagcache.c
 @@ -62,6 +62,7 @@
@@ -612655,7 +612926,7 @@ index e33bc9330e..5485fe4a96 100644
              case clause_not_begins_with:
                  return (strcasestr(str, clause->str) != str);
              case clause_ends_with:
-@@ -3464,6 +3499,11 @@ static bool commit(void)
+@@ -3470,6 +3505,11 @@ static bool commit(void)
      }
  #endif /*defined(PLUGIN)*/
  
@@ -612667,7 +612938,7 @@ index e33bc9330e..5485fe4a96 100644
      /* And finally fail if there are no buffers available. */
      if (tempbuf_size == 0)
      {
-@@ -4984,6 +5024,8 @@ static bool check_dir(const char *dirname, int add_files)
+@@ -5026,6 +5066,8 @@ static bool check_dir(const char *dirname, int add_files)
  
              /* Add a new entry to the temporary db file. */
              add_tagcache(curpath, info.mtime);
@@ -612677,10 +612948,10 @@ index e33bc9330e..5485fe4a96 100644
              /* Wait until current path for debug screen is read and unset. */
              while (tc_stat.syncscreen && tc_stat.curentry != NULL)
 diff --git a/apps/tagtree.c b/apps/tagtree.c
-index 89889dfd8d..b0c248fd05 100644
+index 0d3d5c82ef..ea6b5bb6a1 100644
 --- a/apps/tagtree.c
 +++ b/apps/tagtree.c
-@@ -2142,6 +2142,19 @@ int tagtree_enter(struct tree_context* c, bool is_visible)
+@@ -2195,6 +2195,19 @@ int tagtree_enter(struct tree_context* c, bool is_visible)
  
      dptr = tagtree_get_entry(c, c->selected_item);
  
@@ -612700,7 +612971,7 @@ index 89889dfd8d..b0c248fd05 100644
      c->dirfull = false;
      seek = dptr->extraseek;
      if (seek == -1) /* <Random> menu item was selected */
-@@ -2205,6 +2218,18 @@ int tagtree_enter(struct tree_context* c, bool is_visible)
+@@ -2265,6 +2278,18 @@ int tagtree_enter(struct tree_context* c, bool is_visible)
              {
                  int i, j;
  
@@ -612720,7 +612991,7 @@ index 89889dfd8d..b0c248fd05 100644
                  c->currextra = 0;
  
 diff --git a/apps/tree.c b/apps/tree.c
-index ba8aa96c2b..019b64937e 100644
+index 450226961b..f9205421be 100644
 --- a/apps/tree.c
 +++ b/apps/tree.c
 @@ -35,7 +35,9 @@
@@ -615810,10 +616081,10 @@ index 0000000000..349df8f327
 +
 +#endif /* WIFI_MENU_H */
 diff --git a/bootloader/hibyos_linux.c b/bootloader/hibyos_linux.c
-index 449ff6bd76..0f369b3dd2 100644
+index abb3719bab..6b72c3bda7 100644
 --- a/bootloader/hibyos_linux.c
 +++ b/bootloader/hibyos_linux.c
-@@ -138,6 +138,17 @@
+@@ -130,6 +130,17 @@
  #define BUTTON_LEFT   BUTTON_SCROLL_BACK
  #define BUTTON_RIGHT  BUTTON_SCROLL_FWD
  #include "bitmaps/hibyicon.h"
@@ -615831,7 +616102,7 @@ index 449ff6bd76..0f369b3dd2 100644
  #else
  #error "must define ICON_WIDTH/HEIGHT"
  #endif
-@@ -291,7 +302,7 @@ static enum boot_mode get_boot_mode(void)
+@@ -278,7 +289,7 @@ static enum boot_mode get_boot_mode(void)
      while(true)
      {
          /* on usb detect, immediately boot with last choice */
@@ -615841,7 +616112,7 @@ index 449ff6bd76..0f369b3dd2 100644
          {
              /* save last choice */
 diff --git a/docs/PLUGIN_API b/docs/PLUGIN_API
-index afe701efe2..eea5791f32 100644
+index a66062d6c8..94546108d2 100644
 --- a/docs/PLUGIN_API
 +++ b/docs/PLUGIN_API
 @@ -675,6 +675,12 @@ void dsp_set_crossfeed_type(int type)
@@ -616486,7 +616757,7 @@ index 0000000000..b470efb30d
 +- CJK font size (~700KB total) — fine in .rockbox.
 +- Keymap regressions for hardware keys while LVGL owns the screen — per-screen keymaps in M1.
 diff --git a/firmware/SOURCES b/firmware/SOURCES
-index 02a9d7cd83..be32ea81f8 100644
+index 5f58f5aa2d..f2a7eb11f8 100644
 --- a/firmware/SOURCES
 +++ b/firmware/SOURCES
 @@ -161,7 +161,9 @@ target/hosted/lc-unix.c
@@ -616562,7 +616833,7 @@ index 87771dfbdd..f86efe3727 100644
  /* size of the audio buffer */
  size_t audio_buffer_size(void);
 diff --git a/firmware/export/audiohw.h b/firmware/export/audiohw.h
-index 6525cc0452..f0a4061d52 100644
+index 9ae09428ab..74c431e9b9 100644
 --- a/firmware/export/audiohw.h
 +++ b/firmware/export/audiohw.h
 @@ -39,6 +39,7 @@
@@ -616573,7 +616844,7 @@ index 6525cc0452..f0a4061d52 100644
  
  /* Used by every driver to export its min/max/default values for its audio
     settings. */
-@@ -406,6 +407,10 @@ enum AUDIOHW_EQ_SETTINGS
+@@ -416,6 +417,10 @@ enum AUDIOHW_EQ_SETTINGS
  #define AUDIOHW_HAVE_POWER_MODE
  #endif
  
@@ -616584,7 +616855,7 @@ index 6525cc0452..f0a4061d52 100644
  #endif /* AUDIOHW_CAPS */
  
  #ifdef HAVE_SW_TONE_CONTROLS
-@@ -605,6 +610,16 @@ enum audiohw_power_mode
+@@ -615,6 +620,16 @@ enum audiohw_power_mode
  void audiohw_set_power_mode(int mode);
  #endif
  
@@ -616796,26 +617067,26 @@ index 0000000000..160547ae99
 +
 +#endif /* __BT_INPUT_H__ */
 diff --git a/firmware/export/config.h b/firmware/export/config.h
-index c826aa513f..d8e20ed46b 100644
+index b8d331161a..8ab3775a1f 100644
 --- a/firmware/export/config.h
 +++ b/firmware/export/config.h
-@@ -158,6 +158,7 @@
+@@ -208,6 +208,7 @@
  #define N3DS_PAD           78
  #define HIBY_R3PROII_PAD   79
  #define HIDIZS_AP80MAX_PAD 80
-+#define CAYIN_N3PRO_PAD    81
++#define CAYIN_N3PRO_PAD    83
+ #define PSP_PAD            81
+ #define IRIVER_E150_PAD    82
  
- /* CONFIG_REMOTE_KEYPAD */
- #define H100_REMOTE   1
-@@ -583,6 +584,8 @@ Lyre prototype 1 */
+@@ -664,6 +665,8 @@ Lyre prototype 1 */
  #include "config/hibyr1.h"
  #elif defined(HIDIZS_AP80MAX)
  #include "config/hidizsap80max.h"
 +#elif defined(CAYIN_N3PRO)
 +#include "config/n3pro.h"
- #else
- #error "unknown hardware platform!"
- #endif
+ #elif defined(IRIVER_E150)
+ #include "config/irivere150.h"
+ #elif defined(SONY_PSP)
 diff --git a/firmware/export/config/n3pro.h b/firmware/export/config/n3pro.h
 new file mode 100644
 index 0000000000..2499ed0011
@@ -617219,10 +617490,10 @@ index bea1edb376..319ca35e80 100644
      index = round_value_to_list32(samplerate, sink->caps.samprs, sink->caps.num_samprs, false);
  
 diff --git a/firmware/pcm_mixer.c b/firmware/pcm_mixer.c
-index 7c17255990..92bc02291f 100644
+index 4d7b9e5343..6827c3b8f2 100644
 --- a/firmware/pcm_mixer.c
 +++ b/firmware/pcm_mixer.c
-@@ -453,6 +453,22 @@ enum channel_status mixer_channel_status(enum pcm_mixer_channel channel)
+@@ -462,6 +462,22 @@ enum channel_status mixer_channel_status(enum pcm_mixer_channel channel)
      return channels[channel].status;
  }
  
@@ -617245,7 +617516,7 @@ index 7c17255990..92bc02291f 100644
  /* Returns amount data remaining in channel before next callback */
  size_t mixer_channel_get_bytes_waiting(enum pcm_mixer_channel channel)
  {
-@@ -526,6 +542,15 @@ void mixer_reset(void)
+@@ -535,6 +551,15 @@ void mixer_reset(void)
  /* Set output samplerate */
  void mixer_set_frequency(unsigned int samplerate)
  {
@@ -617262,7 +617533,7 @@ index 7c17255990..92bc02291f 100644
          return;
  
 diff --git a/firmware/powermgmt.c b/firmware/powermgmt.c
-index e89c0ce034..0534aa79c5 100644
+index e691ba7399..0135a272db 100644
 --- a/firmware/powermgmt.c
 +++ b/firmware/powermgmt.c
 @@ -30,6 +30,9 @@
@@ -624496,10 +624767,10 @@ index 10b379b03d..fee0937c17 100644
      {
          snd_pcm_state_t state = snd_pcm_state(handle);
 diff --git a/firmware/target/hosted/sdl/sim-ui-defines.h b/firmware/target/hosted/sdl/sim-ui-defines.h
-index 5a08b27adf..61963a1926 100644
+index 6bd9813862..5e10aa3136 100644
 --- a/firmware/target/hosted/sdl/sim-ui-defines.h
 +++ b/firmware/target/hosted/sdl/sim-ui-defines.h
-@@ -532,6 +532,13 @@
+@@ -564,6 +564,13 @@
  #define UI_LCD_POSX                 100
  #define UI_LCD_POSY                 100
  
@@ -624514,7 +624785,7 @@ index 5a08b27adf..61963a1926 100644
  #error no UI defines
  #endif
 diff --git a/firmware/target/hosted/system-hosted.c b/firmware/target/hosted/system-hosted.c
-index 65b035c640..93b84b7a8d 100644
+index f03687d2d5..c9ad29a074 100644
 --- a/firmware/target/hosted/system-hosted.c
 +++ b/firmware/target/hosted/system-hosted.c
 @@ -21,6 +21,7 @@
@@ -624955,7 +625226,7 @@ index 050c86e446..c385089e5a 100644
 +
 +#endif /* CAYIN_N3PRO */
 diff --git a/firmware/target/mips/ingenic_x1000/debug-x1000.c b/firmware/target/mips/ingenic_x1000/debug-x1000.c
-index 2e2975a29d..8ae67a0314 100644
+index 0a825887a8..d150d0214e 100644
 --- a/firmware/target/mips/ingenic_x1000/debug-x1000.c
 +++ b/firmware/target/mips/ingenic_x1000/debug-x1000.c
 @@ -30,8 +30,92 @@
@@ -625051,7 +625322,7 @@ index 2e2975a29d..8ae67a0314 100644
      do {
          lcd_clear_display();
          int line = 0;
-@@ -76,6 +160,13 @@ static void dbg_gpios_show_config(void)
+@@ -91,6 +175,13 @@ static void dbg_gpios_show_config(void)
  
  static bool dbg_gpios(void)
  {
@@ -625062,10 +625333,10 @@ index 2e2975a29d..8ae67a0314 100644
 +        return false;
 +    }
 +#endif
-     enum { STATE, CONFIG, NUM_SCREENS };
+     enum { STATE, STATE_HIZ, CONFIG, NUM_SCREENS };
      const int timeouts[NUM_SCREENS] = { 1, HZ };
      int screen = STATE;
-@@ -126,6 +217,13 @@ extern int es9018k2m_present_flag;
+@@ -144,6 +235,13 @@ extern int es9018k2m_present_flag;
  
  static bool dbg_audio(void)
  {
@@ -625079,8 +625350,8 @@ index 2e2975a29d..8ae67a0314 100644
      do {
          lcd_clear_display();
          lcd_putsf(0, 0, "TX underruns: %u", aic_tx_underruns);
-@@ -151,6 +249,13 @@ static bool dbg_audio(void)
- #ifdef X1000_CPUIDLE_STATS
+@@ -169,6 +267,13 @@ static bool dbg_audio(void)
+ #ifdef INGENIC_CPUIDLE_STATS
  static bool dbg_cpuidle(void)
  {
 +#ifdef HAVE_LVGL_UI
@@ -625094,7 +625365,7 @@ index 2e2975a29d..8ae67a0314 100644
          lcd_clear_display();
          lcd_putsf(0, 0, "CPU idle time: %d.%01d%%",
 diff --git a/firmware/usb.c b/firmware/usb.c
-index b41facb39d..9551988683 100644
+index fe1dc03e99..f81fbe5bfd 100644
 --- a/firmware/usb.c
 +++ b/firmware/usb.c
 @@ -53,6 +53,10 @@
@@ -673531,7 +673802,7 @@ index 0000000000..4adacaf357
 +
 +#endif
 diff --git a/lib/rbcodec/SOURCES b/lib/rbcodec/SOURCES
-index 28097e9f49..034e6d7ad5 100644
+index 8b16d3c982..c76cb0d758 100644
 --- a/lib/rbcodec/SOURCES
 +++ b/lib/rbcodec/SOURCES
 @@ -5,6 +5,11 @@ metadata/mp3data.c
@@ -675956,10 +676227,10 @@ index 0000000000..69a7a2023c
 +# ---- 添加自己的电台 (示例) ----
 +# 我的电台, http://example.com/stream.mp3
 diff --git a/tools/builds.pm b/tools/builds.pm
-index 3adf0f2e38..0fbddea8b0 100644
+index e5bfcd93e8..3d03367ea6 100644
 --- a/tools/builds.pm
 +++ b/tools/builds.pm
-@@ -475,6 +475,10 @@ $releasenotes="/wiki/ReleaseNotes400";
+@@ -502,6 +502,10 @@ $releasenotes="/wiki/ReleaseNotes400";
          name => 'Hidizs AP80 Pro Max',
          status => 2,
      },
@@ -675967,14 +676238,14 @@ index 3adf0f2e38..0fbddea8b0 100644
 +        name => 'Cayin N3Pro',
 +        status => 2,
 +    },
- );
- 
- sub manualname {
+     'hibyr1native' => {
+         name => 'Hiby R1 (native)',
+         status => 1,
 diff --git a/tools/buildzip.pl b/tools/buildzip.pl
-index b8f9c12530..59a903184b 100755
+index c18fdc6b2b..1a0fa8f145 100755
 --- a/tools/buildzip.pl
 +++ b/tools/buildzip.pl
-@@ -693,6 +693,21 @@ sub buildzip {
+@@ -697,6 +697,21 @@ sub buildzip {
      glob_mkdir("$temp_dir/rocks/viewers/lua/");
      glob_copy('apps/plugins/lua/*.lua', "$temp_dir/rocks/viewers/lua/");
  
@@ -675997,14 +676268,14 @@ index b8f9c12530..59a903184b 100755
      glob_mkdir("$temp_dir/debug");
      glob_copy("*.map", "$temp_dir/debug");
 diff --git a/tools/configure b/tools/configure
-index 7f3628b540..ff30867d37 100755
+index 93a5622439..afe24814f7 100755
 --- a/tools/configure
 +++ b/tools/configure
-@@ -4256,6 +4256,30 @@ fi
+@@ -4291,6 +4291,30 @@ fi
      sysfont="20-Terminus"
      ;;
  
-+    303|n3pro)
++    305|n3pro)
 +    target_id=126
 +    application=yes
 +    app_type="hibyos"
@@ -676028,10 +676299,10 @@ index 7f3628b540..ff30867d37 100755
 +    sysfont="20-Terminus"
 +    ;;
 +
- 
-    *)
-     echo "Please select a supported target platform!"
-@@ -4858,6 +4882,9 @@ if test -n "$t_cpu"; then
+     303|psp)
+     target_id=127
+     application="yes"
+@@ -4951,6 +4975,9 @@ if test -n "$t_cpu"; then
    elif [ "$application" = "yes" ] && [ "$t_manufacturer" = "game_console" ]; then
      TARGET_INC="$TARGET_INC -I\$(FIRMDIR)/target/hosted/game_console/lib"
      TARGET_INC="$TARGET_INC -I\$(FIRMDIR)/target/hosted/game_console/lib/bfile"
@@ -676175,10 +676446,10 @@ index 0000000000..52881ef358
 +fi
 +exit "$fail"
 diff --git a/tools/root.make b/tools/root.make
-index 878ecd1c36..a8bffa2e60 100644
+index 175e7eb4ec..518ecf0377 100644
 --- a/tools/root.make
 +++ b/tools/root.make
-@@ -79,9 +79,19 @@ ifeq (,$(findstring checkwps,$(APP_TYPE)))
+@@ -81,9 +81,19 @@ ifeq (,$(findstring checkwps,$(APP_TYPE)))
              include $(ROOTDIR)/lib/mipsunwinder/mipsunwinder.make
            endif
        endif
@@ -676955,18 +677226,18 @@ index 0000000000..bc15fd0bc8
 +  }
 +}
 diff --git a/wps/WPSLIST b/wps/WPSLIST
-index d9438bb77b..5918aeb85b 100644
+index f965949b9e..9d69e4f631 100644
 --- a/wps/WPSLIST
 +++ b/wps/WPSLIST
-@@ -86,6 +86,7 @@ wps.800x480x(16|24|32):  cabbiev2.800x480x16.wps
- wps.480x800x(16|24|32):  cabbiev2.480x800x16.wps
+@@ -92,6 +92,7 @@ wps.480x800x(16|24|32):  cabbiev2.480x800x16.wps
+ wps.480x272x(16|24|32):  cabbiev2.480x272x16.wps
  wps.400x240x(16|24|32):  cabbiev2.400x240x16.wps
  wps.360x640x(16|24|32):  cabbiev2.360x640x16.wps
 +wps.360x480x(16|24|32):  cabbiev2.360x480x16.wps
  wps.360x400x(16|24|32):  cabbiev2.360x400x16.wps
  wps.320x480x(16|24|32):  cabbiev2.320x480x16.wps
  wps.320x240x(16|24|32):  cabbiev2.320x240x16.wps
-@@ -121,6 +122,7 @@ Font.480x800x(16|24|32): 35-Adobe-Helvetica.fnt
+@@ -162,6 +163,7 @@ Font.480x272x(16|24|32): 18-Adobe-Helvetica.fnt
  Font.400x240x(16|24|32): 15-Adobe-Helvetica.fnt
  Font.360x640x(16|24|32): 35-Adobe-Helvetica.fnt
  Font.360x400x(16|24|32): 18-Adobe-Helvetica.fnt

@@ -178,7 +178,7 @@ static bool shuffle_playlist(void)
     if (!yesno_pop_confirm(ID2P(LANG_SHUFFLE)))
         return false;
     playlist_sort(NULL, true);
-    playlist_randomise(NULL, current_tick, true);
+    playlist_randomise(NULL, 0, true);
     playlist_set_modified(NULL, true);
 
     return false;
@@ -326,7 +326,6 @@ static int add_to_playlist(void* arg)
     if (position == PLAYLIST_INSERT_SHUFFLED ||
         position == PLAYLIST_INSERT_LAST_SHUFFLED)
     {
-        srand(current_tick);
         if (position == PLAYLIST_INSERT_LAST_SHUFFLED)
             playlist_set_last_shuffled_start();
     }
@@ -338,7 +337,7 @@ static int add_to_playlist(void* arg)
         /* nothing is currently playing so begin playing what we just
            inserted */
         if (global_settings.playlist_shuffle)
-            playlist_shuffle(current_tick, -1);
+            playlist_shuffle(0, -1);
         playlist_start(0, 0, 0);
         onplay_result = ONPLAY_START_PLAY;
     }
@@ -1053,7 +1052,15 @@ MENUITEM_FUNCTION_W_PARAM(pictureflow_item, 0, ID2P(LANG_ONPLAY_PICTUREFLOW),
 #endif
 static bool onplay_add_to_shortcuts(void)
 {
-    shortcuts_add(SHORTCUT_BROWSER, selected_file.path);
+    if ((selected_file.attr & ATTR_DIRECTORY) == ATTR_DIRECTORY ||
+            !filetype_supported(selected_file.attr))
+    {
+        shortcuts_add(SHORTCUT_BROWSER, selected_file.path);
+    }
+    else
+    {
+        shortcuts_add(SHORTCUT_FILE, selected_file.path);
+    }
     return false;
 }
 MENUITEM_FUNCTION(add_to_faves_item, 0, ID2P(LANG_ADD_TO_FAVES),

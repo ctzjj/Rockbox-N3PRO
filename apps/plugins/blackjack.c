@@ -236,6 +236,22 @@ enum {
 #define BJACK_QUIT          BUTTON_POWER
 #define BJACK_DOUBLEDOWN    BUTTON_MINUS
 
+#elif CONFIG_KEYPAD == CREATIVEZVM_PAD
+#define BJACK_SELECT_NAME    "SELECT"
+#define BJACK_STAY_NAME     "PLAY"
+#define BJACK_QUIT_NAME     "POWER"
+#define BJACK_DOUBLE_NAME   "CUSTOM"
+#define BJACK_SELECT        BUTTON_SELECT
+#define BJACK_QUIT          BUTTON_POWER
+#define BJACK_STAY          BUTTON_PLAY
+#define BJACK_MAX           (BUTTON_CUSTOM|BUTTON_UP)
+#define BJACK_MIN           (BUTTON_CUSTOM|BUTTON_DOWN)
+#define BJACK_DOUBLEDOWN    BUTTON_CUSTOM
+#define BJACK_UP            BUTTON_UP
+#define BJACK_DOWN          BUTTON_DOWN
+#define BJACK_RIGHT         BUTTON_RIGHT
+#define BJACK_LEFT          BUTTON_LEFT
+
 #elif CONFIG_KEYPAD == CREATIVE_ZENXFI3_PAD
 #define BJACK_SELECT_NAME   "PLAY"
 #define BJACK_STAY_NAME     "MENU"
@@ -494,23 +510,21 @@ enum {
 #define BJACK_QUIT_NAME     "Volume up"
 #define BJACK_DOUBLE_NAME   "Option+Down"
 
-#elif CONFIG_KEYPAD == XDUOO_X3_PAD || CONFIG_KEYPAD == XDUOO_X3II_PAD || CONFIG_KEYPAD == XDUOO_X20_PAD
-#define BJACK_SELECT_NAME   "PLAY"
-#define BJACK_STAY_NAME     "NEXT"
-#define BJACK_QUIT_NAME     "POWER"
-#define BJACK_DOUBLE_NAME   "PREV"
-#define BJACK_SELECT        BUTTON_PLAY
+#elif CONFIG_KEYPAD == IRIVER_E150_PAD
+#define BJACK_SELECT        BUTTON_SELECT
 #define BJACK_QUIT          BUTTON_POWER
-#define BJACK_MAX           BUTTON_VOL_UP
-#define BJACK_MIN           BUTTON_VOL_DOWN
-#define BJACK_STAY          BUTTON_NEXT
-#define BJACK_DOUBLEDOWN    BUTTON_PREV
-#define BJACK_UP            BUTTON_HOME
-#define BJACK_DOWN          BUTTON_OPTION
-#define BJACK_RIGHT         BUTTON_NEXT
-#define BJACK_LEFT          BUTTON_PREV
+#define BJACK_STAY          (BUTTON_VOLUP|BUTTON_SELECT)
+#define BJACK_DOUBLEDOWN    (BUTTON_VOLUP|BUTTON_DOWN)
+#define BJACK_UP            BUTTON_UP
+#define BJACK_DOWN          BUTTON_DOWN
+#define BJACK_RIGHT         BUTTON_RIGHT
+#define BJACK_LEFT          BUTTON_LEFT
+#define BJACK_SELECT_NAME   "Select"
+#define BJACK_STAY_NAME     "Vol+ + Select"
+#define BJACK_QUIT_NAME     "Power"
+#define BJACK_DOUBLE_NAME   "Vol+ + Down"
 
-#elif CONFIG_KEYPAD == FIIO_M3K_LINUX_PAD
+#elif CONFIG_KEYPAD == XDUOO_X3_PAD || CONFIG_KEYPAD == XDUOO_X3II_PAD || CONFIG_KEYPAD == XDUOO_X20_PAD
 #define BJACK_SELECT_NAME   "PLAY"
 #define BJACK_STAY_NAME     "NEXT"
 #define BJACK_QUIT_NAME     "POWER"
@@ -643,6 +657,22 @@ enum {
 #define BJACK_RIGHT         BUTTON_RIGHT
 #define BJACK_LEFT          BUTTON_LEFT
 
+#elif CONFIG_KEYPAD == PSP_PAD
+#define BJACK_SELECT_NAME   "Cross"
+#define BJACK_STAY_NAME     "Triangle"
+#define BJACK_QUIT_NAME     "Circle"
+#define BJACK_DOUBLE_NAME   "Square"
+#define BJACK_SELECT        BUTTON_SELECT
+#define BJACK_QUIT          BUTTON_BACK
+#define BJACK_MAX           (BUTTON_LEFT|BUTTON_UP)
+#define BJACK_MIN           (BUTTON_RIGHT|BUTTON_DOWN)
+#define BJACK_STAY          BUTTON_MENU
+#define BJACK_DOUBLEDOWN    BUTTON_USER
+#define BJACK_UP            BUTTON_UP
+#define BJACK_DOWN          BUTTON_DOWN
+#define BJACK_RIGHT         BUTTON_RIGHT
+#define BJACK_LEFT          BUTTON_LEFT
+
 #else
 #error No keymap defined!
 #endif
@@ -737,7 +767,7 @@ static struct highscore highscores[NUM_SCORES];
 ******************************************************************************/
 static void blackjack_init(struct game_context* bj) {
     /* seed the rand generator */
-    rb->srand(*rb->current_tick);
+
 
     /* reset card positions */
     dealer_x = 4;

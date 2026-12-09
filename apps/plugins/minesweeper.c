@@ -164,6 +164,16 @@ enum minesweeper_status {
 #elif (CONFIG_KEYPAD == COWON_D2_PAD)
 #   define MINESWP_QUIT     BUTTON_POWER
 
+#elif CONFIG_KEYPAD == CREATIVEZVM_PAD
+#   define MINESWP_LEFT     BUTTON_LEFT
+#   define MINESWP_RIGHT    BUTTON_RIGHT
+#   define MINESWP_UP       BUTTON_UP
+#   define MINESWP_DOWN     BUTTON_DOWN
+#   define MINESWP_QUIT     BUTTON_BACK
+#   define MINESWP_TOGGLE   BUTTON_SELECT
+#   define MINESWP_DISCOVER BUTTON_PLAY
+#   define MINESWP_INFO     BUTTON_MENU
+
 #elif CONFIG_KEYPAD == PHILIPS_HDD1630_PAD
 #   define MINESWP_LEFT     BUTTON_LEFT
 #   define MINESWP_RIGHT    BUTTON_RIGHT
@@ -340,7 +350,7 @@ CONFIG_KEYPAD == MROBE500_PAD
 #define MINESWP_DISCOVER    BUTTON_SELECT
 #define MINESWP_INFO        BUTTON_MENU
 
-#elif CONFIG_KEYPAD == AGPTEK_ROCKER_PAD
+#elif (CONFIG_KEYPAD == AGPTEK_ROCKER_PAD) || (CONFIG_KEYPAD == IRIVER_E150_PAD)
 #define MINESWP_LEFT        BUTTON_LEFT
 #define MINESWP_RIGHT       BUTTON_RIGHT
 #define MINESWP_UP          BUTTON_UP
@@ -370,19 +380,6 @@ CONFIG_KEYPAD == MROBE500_PAD
 #   define MINESWP_INFO       (BUTTON_PLAY | BUTTON_OPTION)
 
 #elif (CONFIG_KEYPAD == XDUOO_X3II_PAD) || (CONFIG_KEYPAD == XDUOO_X20_PAD)
-#   define MINESWP_LEFT       BUTTON_PREV
-#   define MINESWP_RIGHT      BUTTON_NEXT
-#   define MINESWP_UP         BUTTON_HOME
-#   define MINESWP_DOWN       BUTTON_OPTION
-#   define MINESWP_QUIT       BUTTON_POWER
-#   define MINESWP_TOGGLE_PRE BUTTON_PLAY
-#   define MINESWP_TOGGLE     (BUTTON_PLAY | BUTTON_REL)
-#   define MINESWP_TOGGLE2    BUTTON_VOL_DOWN
-#   define MINESWP_DISCOVER   (BUTTON_PLAY | BUTTON_REPEAT)
-#   define MINESWP_DISCOVER2  BUTTON_VOL_UP
-#   define MINESWP_INFO       (BUTTON_PLAY | BUTTON_OPTION)
-
-#elif (CONFIG_KEYPAD == FIIO_M3K_LINUX_PAD)
 #   define MINESWP_LEFT       BUTTON_PREV
 #   define MINESWP_RIGHT      BUTTON_NEXT
 #   define MINESWP_UP         BUTTON_HOME
@@ -473,6 +470,16 @@ CONFIG_KEYPAD == MROBE500_PAD
 #   define MINESWP_TOGGLE       BUTTON_B
 #   define MINESWP_DISCOVER     BUTTON_A
 #   define MINESWP_INFO         BUTTON_START
+
+#elif CONFIG_KEYPAD == PSP_PAD
+#   define MINESWP_LEFT         BUTTON_LEFT
+#   define MINESWP_RIGHT        BUTTON_RIGHT
+#   define MINESWP_UP           BUTTON_UP
+#   define MINESWP_DOWN         BUTTON_DOWN
+#   define MINESWP_QUIT         BUTTON_BACK
+#   define MINESWP_TOGGLE       BUTTON_USER
+#   define MINESWP_DISCOVER     BUTTON_SELECT
+#   define MINESWP_INFO         BUTTON_MENU
 
 #else
 #error No keymap defined!
@@ -907,7 +914,7 @@ static enum minesweeper_status minesweeper( void )
     mine_raster.height = height*TileSize;
 #endif
 
-    rb->srand( *rb->current_tick );
+
     minesweeper_init();
     x = 0;
     y = 0;

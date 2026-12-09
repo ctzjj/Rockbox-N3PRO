@@ -1756,6 +1756,8 @@ static bool build_lookup_list(struct tagcache_search *tcs)
     {
         struct master_header tcmh;
         tcs->masterfd = open_master_fd(&tcmh, false);
+        if (tcs->masterfd < 0)
+            return false;
     }
 
     lseek(tcs->masterfd, tcs->seek_pos * sizeof(struct index_entry) +
@@ -1814,11 +1816,11 @@ bool tagcache_search(struct tagcache_search *tcs, int tag)
     struct master_header   master_hdr;
     int i;
 
-    while (read_lock)
-        sleep(1);
-
+    /* Refuse rather than wait while a commit holds read_lock: that lasts
+     * the whole commit, and the caller may be the audio thread. Callers
+     * treat false as the database being busy. */
     memset(tcs, 0, sizeof(struct tagcache_search));
-    if (tc_stat.commit_step > 0 || !tc_stat.ready)
+    if (read_lock || tc_stat.commit_step > 0 || !tc_stat.ready)
         return false;
 
     tcs->position = sizeof(struct tagcache_header);
@@ -1853,7 +1855,11 @@ bool tagcache_search(struct tagcache_search *tcs, int tag)
         {
             tcs->idxfd[tcs->type] = open_tag_fd(&tag_hdr, tcs->type, false);
             if (tcs->idxfd[tcs->type] < 0)
+            {
+                close(tcs->masterfd);
+                tcs->masterfd = -1;
                 return false;
+            }
 
             tcs->entry_count = tag_hdr.entry_count;
         }
@@ -3683,8 +3689,13 @@ static void command_queue_sync_callback(void)
 
     mutex_lock(&command_queue_mutex);
 
-    if ( (masterfd = open_master_fd(&myhdr, true)) < 0)
+    /* A commit rewrites the master, so the queue waits for the next flush
+     * after it rather than writing into it. */
+    if (read_lock || (masterfd = open_master_fd(&myhdr, true)) < 0)
+    {
+        mutex_unlock(&command_queue_mutex);
         return;
+    }
 
     while (command_queue_ridx != command_queue_widx)
     {
@@ -3699,7 +3710,10 @@ static void command_queue_sync_callback(void)
 
                 /* Re-open the masterfd. */
                 if ( (masterfd = open_master_fd(&myhdr, true)) < 0)
+                {
+                    mutex_unlock(&command_queue_mutex);
                     return;
+                }
 
                 break;
             }
@@ -3762,6 +3776,16 @@ static void queue_command(int cmd, long idx_id, int tag, long data)
 
         /* Queue is full, try again later... */
         mutex_unlock(&command_queue_mutex);
+
+        /* ...unless a commit is running: the queue isn't flushed until it
+         * ends, and the caller may be the audio thread. Drop the command
+         * rather than stall it for the whole commit. */
+        if (read_lock)
+        {
+            logf("queue full during commit, dropping command %d", cmd);
+            break;
+        }
+
         sleep(1);
     }
 }
@@ -3773,9 +3797,9 @@ long tagcache_increase_serial(void)
     if (!tc_stat.ready)
         return -2;
 
-    while (read_lock)
-        sleep(1);
-
+    /* No wait for a commit: the audio thread calls this at every track end.
+     * An increment made during a commit can be lost, so two plays may share
+     * a serial. */
     old = current_tcmh.serial++;
     queue_command(CMD_UPDATE_MASTER_HEADER, 0, 0, 0);
 
@@ -4722,7 +4746,7 @@ failure:
 }
 #endif /* HAVE_TC_RAMCACHE */
 
-static bool check_file_refs(bool auto_update)
+static bool check_deleted_file_refs(bool auto_update)
 {
     int fd;
     bool ret = true;
@@ -4831,11 +4855,6 @@ wend_finished:
     return ret;
 }
 
-static bool check_deleted_files(void)
-{
-    return check_file_refs(true);
-}
-
 /* Note that this function must not be inlined, otherwise the whole point
  * of having the code in a separate function is lost.
  */
@@ -4877,7 +4896,7 @@ static bool search_root_exists(const char *path)
     return false;
 }
 
-#ifdef APPLICATION
+#if defined(APPLICATION) && !defined(HOSTED_USES_STORAGEAPI)
 /*
  * This adds a path to the search roots, possibly during traveling through
  * the filesystem. It only adds if the path is not inside an already existing
@@ -4969,6 +4988,27 @@ static int free_search_roots(struct search_roots_ll * start)
 #define free_search_roots(a) do {} while(0)
 #endif
 
+/* Note: path must _not_ have a trailing slash! */
+static bool skip_hidden_folders(char* dirname, char* path)
+{
+    /* Check for hidden folders, also implicitly skips Linux ".Trash-*"
+     * and MacOS ".Trashes". */
+    if (dirname[0] == '.') // Found hidden file
+        return true;
+    if (strcmp(dirname, "__MACOSX") == 0) // Found MacOS "__MACOSX"
+        return true;
+
+    if (strrchr(path, '/') != path) // Not at root of drive, skip trash checks
+        return false;
+
+    if (strcmp(dirname, "Recycled") == 0) // Found Windows "Recycled"
+        return true;
+    if (strcmp(dirname, "$RECYCLE.BIN") == 0) // Found Windows "$RECYCLE.BIN"
+        return true;
+
+    return false;
+}
+
 static bool check_dir(const char *dirname, int add_files)
 {
     int success = false;
@@ -5001,6 +5041,8 @@ static bool check_dir(const char *dirname, int add_files)
         if (is_dotdir_name(entry->d_name))
             continue;
 
+        if (skip_hidden_folders(entry->d_name, curpath))
+            continue;
         struct dirinfo info = dir_get_info(dir, entry);
         size_t len = strlen(curpath);
         path_append(&curpath[len-1], PA_SEP_HARD, entry->d_name,
@@ -5075,9 +5117,24 @@ void do_tagcache_build(const char *path[])
     cachefd = open_db_fd(TAGCACHE_FILE_TEMP, O_RDONLY);
     if (cachefd >= 0)
     {
-        logf("skipping, cache already waiting for commit");
+        /* An interrupted build left its entries waiting. Commit them now,
+         * as the next boot would, rather than skipping this update. */
         close(cachefd);
-        return ;
+        logf("committing cache waiting from an interrupted build");
+#ifdef __PCTOOL__
+        allocate_tempbuf();
+#endif
+        commit();
+#ifdef __PCTOOL__
+        free_tempbuf();
+#endif
+        cachefd = open_db_fd(TAGCACHE_FILE_TEMP, O_RDONLY);
+        if (cachefd >= 0)
+        {
+            logf("skipping, cache already waiting for commit");
+            close(cachefd);
+            return ;
+        }
     }
 
     cachefd = open_db_fd(TAGCACHE_FILE_TEMP, O_RDWR | O_CREAT | O_TRUNC);
@@ -5097,6 +5154,12 @@ void do_tagcache_build(const char *path[])
     write(cachefd, &header, sizeof(struct tagcache_header));
 
     ret = true;
+
+    if (path[0] == NULL)
+    {
+        logf("tagcache path empty, skipping...");
+        goto commit;
+    }
 
     roots_ll[0].path = path[0];
     roots_ll[0].next = NULL;
@@ -5175,6 +5238,7 @@ void do_tagcache_build(const char *path[])
     }
     free_search_roots(&roots_ll[0]);
 
+commit:
     /* Write the header. */
     header.magic = TAGCACHE_MAGIC;
     header.datasize = data_size;
@@ -5354,7 +5418,7 @@ static void tagcache_thread(void)
 #ifdef HAVE_TC_RAMCACHE
                 load_ramcache();
 #endif
-                check_deleted_files();
+                check_deleted_file_refs(true);
                 break ;
 
             case Q_START_SCAN:
@@ -5369,7 +5433,7 @@ static void tagcache_thread(void)
                 {
                     load_ramcache();
                     if (global_settings.tagcache_ram == TAGCACHE_RAM_ON)
-                        check_file_refs(global_settings.tagcache_autoupdate);
+                        check_deleted_file_refs(global_settings.tagcache_autoupdate);
                     if (tc_stat.ramcache && global_settings.tagcache_autoupdate)
                         tagcache_build();
                 }
@@ -5382,7 +5446,7 @@ static void tagcache_thread(void)
                     /* This will be very slow unless dircache is enabled
                        or target is flash based, but do it anyway for
                        consistency. */
-                    check_deleted_files();
+                    check_deleted_file_refs(true);
                 }
 
                 logf("tagcache check done");
@@ -5533,7 +5597,7 @@ void tagcache_init(void)
 void tagcache_reverse_scan(void)
 {
     logf("Checking for deleted files");
-    check_deleted_files();
+    check_deleted_file_refs(true);
 }
 #endif
 

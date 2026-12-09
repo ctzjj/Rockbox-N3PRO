@@ -145,6 +145,15 @@
 
 #define QUIT BUTTON_POWER
 
+#elif CONFIG_KEYPAD == CREATIVEZVM_PAD
+
+#define QUIT BUTTON_BACK
+#define LEFT BUTTON_LEFT
+#define RIGHT BUTTON_RIGHT
+#define UP BUTTON_UP
+#define DOWN BUTTON_DOWN
+#define PAUSE BUTTON_PLAY
+
 #elif CONFIG_KEYPAD == CREATIVE_ZENXFI3_PAD
 #define QUIT BUTTON_POWER
 #define LEFT BUTTON_BACK
@@ -288,7 +297,7 @@ CONFIG_KEYPAD == MROBE500_PAD
 #define QUIT     BUTTON_POWER
 #define PAUSE    BUTTON_MENU
 
-#elif CONFIG_KEYPAD == AGPTEK_ROCKER_PAD
+#elif (CONFIG_KEYPAD == AGPTEK_ROCKER_PAD) || (CONFIG_KEYPAD == IRIVER_E150_PAD)
 #define QUIT     BUTTON_POWER
 #define LEFT     BUTTON_LEFT
 #define RIGHT    BUTTON_RIGHT
@@ -297,15 +306,6 @@ CONFIG_KEYPAD == MROBE500_PAD
 #define PAUSE    BUTTON_SELECT
 
 #elif CONFIG_KEYPAD == XDUOO_X3_PAD || CONFIG_KEYPAD == XDUOO_X3II_PAD || CONFIG_KEYPAD == XDUOO_X20_PAD
-
-#define QUIT     BUTTON_POWER
-#define LEFT     BUTTON_PREV
-#define RIGHT    BUTTON_NEXT
-#define UP       BUTTON_HOME
-#define DOWN     BUTTON_OPTION
-#define PAUSE    BUTTON_PLAY
-
-#elif CONFIG_KEYPAD == FIIO_M3K_LINUX_PAD
 
 #define QUIT     BUTTON_POWER
 #define LEFT     BUTTON_PREV
@@ -379,6 +379,15 @@ CONFIG_KEYPAD == MROBE500_PAD
 #define UP    BUTTON_UP
 #define DOWN  BUTTON_DOWN
 #define PAUSE BUTTON_START
+
+#elif CONFIG_KEYPAD == PSP_PAD
+
+#define QUIT  BUTTON_BACK
+#define LEFT  BUTTON_LEFT
+#define RIGHT BUTTON_RIGHT
+#define UP    BUTTON_UP
+#define DOWN  BUTTON_DOWN
+#define PAUSE BUTTON_SELECT
 
 #else
 #error "No keymap defined!"
@@ -613,12 +622,6 @@ static inline int get_newy (int y, int len, int deg)
         return y + len * 2;
     else /* (deg & DIR_UU) */
         return y - len * 2;
-}
-
-/* make random function get it's value from the device ticker */
-static inline void randomize (void)
-{
-    rb->srand (*rb->current_tick);
 }
 
 /* get a random number between 0 and range-1 */
@@ -1332,9 +1335,7 @@ enum plugin_status plugin_start (const void *parameter)
         rb->splash(HZ, "Failed to load saved game");
     }
 
-    randomize ();
     ret = xobox_loop ();
-
 
     /* Turn on backlight timeout (revert to settings) */
     backlight_use_settings();

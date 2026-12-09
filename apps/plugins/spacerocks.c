@@ -151,6 +151,15 @@
 #elif (CONFIG_KEYPAD == COWON_D2_PAD)
 #define AST_QUIT BUTTON_POWER
 
+#elif CONFIG_KEYPAD == CREATIVEZVM_PAD
+#define AST_PAUSE BUTTON_PLAY
+#define AST_QUIT BUTTON_BACK
+#define AST_THRUST BUTTON_UP
+#define AST_HYPERSPACE BUTTON_DOWN
+#define AST_LEFT BUTTON_LEFT
+#define AST_RIGHT BUTTON_RIGHT
+#define AST_FIRE BUTTON_SELECT
+
 #elif CONFIG_KEYPAD == CREATIVE_ZENXFI3_PAD
 #define AST_PAUSE     (BUTTON_PLAY | BUTTON_REL)
 #define AST_QUIT       BUTTON_POWER
@@ -309,7 +318,7 @@
 #elif CONFIG_KEYPAD == CREATIVE_ZENXFI2_PAD
 #define AST_QUIT        BUTTON_POWER
 
-#elif (CONFIG_KEYPAD == AGPTEK_ROCKER_PAD)
+#elif (CONFIG_KEYPAD == AGPTEK_ROCKER_PAD) || (CONFIG_KEYPAD == IRIVER_E150_PAD)
 #define AST_QUIT        BUTTON_POWER
 #define AST_THRUST      BUTTON_UP
 #define AST_HYPERSPACE  BUTTON_VOLUP
@@ -318,15 +327,6 @@
 #define AST_FIRE        BUTTON_SELECT
 
 #elif (CONFIG_KEYPAD == XDUOO_X3_PAD) || (CONFIG_KEYPAD == XDUOO_X3II_PAD) ||  (CONFIG_KEYPAD == XDUOO_X20_PAD)
-#define AST_PAUSE       BUTTON_VOL_UP
-#define AST_QUIT        BUTTON_POWER
-#define AST_THRUST      BUTTON_HOME
-#define AST_HYPERSPACE  BUTTON_OPTION
-#define AST_LEFT        BUTTON_PREV
-#define AST_RIGHT       BUTTON_NEXT
-#define AST_FIRE        BUTTON_PLAY
-
-#elif (CONFIG_KEYPAD == FIIO_M3K_LINUX_PAD)
 #define AST_PAUSE       BUTTON_VOL_UP
 #define AST_QUIT        BUTTON_POWER
 #define AST_THRUST      BUTTON_HOME
@@ -401,6 +401,15 @@
 #define AST_LEFT        BUTTON_LEFT
 #define AST_RIGHT       BUTTON_RIGHT
 #define AST_FIRE        BUTTON_A
+
+#elif CONFIG_KEYPAD == PSP_PAD
+#define AST_PAUSE       BUTTON_MENU
+#define AST_QUIT        BUTTON_BACK
+#define AST_THRUST      BUTTON_UP
+#define AST_HYPERSPACE  BUTTON_DOWN
+#define AST_LEFT        BUTTON_LEFT
+#define AST_RIGHT       BUTTON_RIGHT
+#define AST_FIRE        BUTTON_SELECT
 
 #else
 #error No keymap defined!
@@ -2160,7 +2169,7 @@ enum plugin_status plugin_start(const void* parameter)
     backlight_ignore_timeout();
 
     highscore_load(SCORE_FILE, highscores, NUM_SCORES);
-    rb->srand(*rb->current_tick);
+
 
     /* create stars once, and once only: */
     create_stars();

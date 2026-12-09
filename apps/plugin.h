@@ -83,9 +83,8 @@ int plugin_open(const char *plugin, const char *parameter);
 #include "metadata.h"
 #include "sound.h"
 #include "audio.h"
-#ifdef HAVE_HW_H264
-#include "hw_h264.h"
-#endif
+#include "hw_video_decoder.h"
+#include "hw_video_display.h"
 #include "voice_thread.h"
 #include "root_menu.h"
 #include "talk.h"
@@ -182,7 +181,7 @@ int plugin_open(const char *plugin, const char *parameter);
  * when this happens please take the opportunity to sort in
  * any new functions "waiting" at the end of the list.
  */
-#define PLUGIN_API_VERSION 286
+#define PLUGIN_API_VERSION 287
 
 /* 239 Marks the removal of ARCHOS HWCODEC and CHARCELL */
 
@@ -309,6 +308,8 @@ struct plugin_api {
     int (*font_load)(const char *path);
     void (*font_unload)(int font_id);
     struct font* (*font_get)(int font);
+    int (*font_measurestring)(const unsigned char *str, size_t maxbytes,
+                              size_t maxwidth, int *w, int *h, int fontnum);
     int  (*font_getstringsize)(const unsigned char *str, int *w, int *h,
                                int fontnumber);
     int (*font_get_width)(struct font* pf, ucschar_t char_code);
@@ -376,11 +377,11 @@ struct plugin_api {
     bool (*is_backlight_on)(bool ignore_always_off);
     void (*backlight_on)(void);
     void (*backlight_off)(void);
+    void (*backlight_set_on_button_hold)(int index);
     void (*backlight_set_timeout)(int index);
 #ifdef HAVE_BACKLIGHT_BRIGHTNESS
     void (*backlight_set_brightness)(int val);
 #endif /* HAVE_BACKLIGHT_BRIGHTNESS */
-
 #if CONFIG_CHARGING
     void (*backlight_set_timeout_plugged)(int index);
 #endif
@@ -391,6 +392,9 @@ struct plugin_api {
     void (*remote_backlight_set_timeout)(int index);
 #if CONFIG_CHARGING
     void (*remote_backlight_set_timeout_plugged)(int index);
+#endif
+#if defined(HAS_REMOTE_BUTTON_HOLD)
+    void (*remote_backlight_set_on_button_hold)(int index);
 #endif
 #endif /* HAVE_REMOTE_LCD */
 #endif /* HAVE_BACKLIGHT */
@@ -453,6 +457,9 @@ struct plugin_api {
     void (*gesture_vel_process)(struct gesture_vel *gv,
                                 const struct touchevent *ev);
     bool (*gesture_vel_get)(struct gesture_vel *gv, int *xvel, int *yvel);
+    int (*gesture_flick_get_in_vp)(const struct gesture_event *gevt,
+                                   const struct viewport *vp);
+    int (*gesture_flick_get)(const struct gesture_event *gevt);
 #endif
     bool (*action_userabort)(int timeout);
     int (*core_set_keyremap)(struct button_mapping* core_keymap, int count);
@@ -604,8 +611,10 @@ struct plugin_api {
     void (*reset_poweroff_timer)(void);
     void (*set_sleeptimer_duration)(int minutes);
     int (*get_sleep_timer)(void);
-#if (CONFIG_PLATFORM & PLATFORM_NATIVE)
+#if (CONFIG_PLATFORM & PLATFORM_NATIVE) || defined(SONY_PSP)
+#if defined(CPU_COLDFIRE)
     int (*system_memory_guard)(int newmode);
+#endif
     long *cpu_frequency;
 #ifdef HAVE_ADJUSTABLE_CPU_FREQ
 #ifdef CPU_BOOST_LOGGING
@@ -1021,7 +1030,7 @@ struct plugin_api {
     void (*wheel_send_events)(bool send);
 #endif
 
-#if defined(IRIVER_H100_SERIES) || defined(IRIVER_H300_SERIES)
+#if !defined(SIMULATOR) && (defined(IRIVER_H100_SERIES) || defined(IRIVER_H300_SERIES))
     /* Routines for the iriver_flash -plugin. */
     bool (*detect_original_firmware)(void);
     bool (*detect_flashed_ramimage)(void);
@@ -1044,23 +1053,23 @@ struct plugin_api {
     int (*path_strip_volume)(const char *name, const char **nameptr, bool greedy);
 #endif
 
+#ifdef HAVE_HW_VIDEO_DECODER
+    const struct hw_video_decoder_api *(*get_hw_decoder)(int codec);
+#endif
+#ifdef HAVE_JPEG
+    int (*clip_jpeg_fd)(int fd, int flags, unsigned long jpeg_size,
+                        struct bitmap *bm, int maxsize, int format,
+                        const struct custom_format *cformat);
+#endif
+
     /* new stuff at the end, sort into place next time
        the API gets incompatible */
-    int (*font_measurestring)(const unsigned char *str, size_t maxbytes,
-                              size_t maxwidth, int *w, int *h, int fontnum);
-#ifdef HAVE_TOUCHSCREEN
-    int (*gesture_flick_get_in_vp)(const struct gesture_event *gevt,
-                                   const struct viewport *vp);
-    int (*gesture_flick_get)(const struct gesture_event *gevt);
+    void (*settings_apply)(bool read_disk);
+#ifdef HAVE_TAGCACHE
+    void (*tagtree_request_reload)(void);
 #endif
-#ifdef HAVE_HW_H264
-    const struct hw_h264_api *hw_h264;
-#endif
-#ifdef HAVE_BACKLIGHT
-    void (*backlight_set_on_button_hold)(int index);
-#endif
-#if defined(HAVE_REMOTE_LCD) && defined(HAS_REMOTE_BUTTON_HOLD)
-    void (*remote_backlight_set_on_button_hold)(int index);
+#ifdef HAVE_HW_VIDEO_DISPLAY
+    const struct hw_video_display_api *hw_video_display;
 #endif
 };
 

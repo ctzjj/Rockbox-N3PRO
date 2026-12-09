@@ -241,6 +241,23 @@
 #define STAR_QUIT           BUTTON_POWER
 #define STAR_QUIT_NAME      "POWER"
 
+#elif CONFIG_KEYPAD == CREATIVEZVM_PAD
+
+#define STAR_QUIT           BUTTON_BACK
+#define STAR_LEFT           BUTTON_LEFT
+#define STAR_RIGHT          BUTTON_RIGHT
+#define STAR_UP             BUTTON_UP
+#define STAR_DOWN           BUTTON_DOWN
+#define STAR_TOGGLE_CONTROL BUTTON_PLAY
+#define STAR_LEVEL_UP       (BUTTON_CUSTOM | BUTTON_UP)
+#define STAR_LEVEL_DOWN     (BUTTON_CUSTOM | BUTTON_DOWN)
+#define STAR_LEVEL_REPEAT   (BUTTON_CUSTOM | BUTTON_RIGHT)
+#define STAR_TOGGLE_CONTROL_NAME "PLAY"
+#define STAR_QUIT_NAME      "BACK"
+#define STAR_LEVEL_UP_NAME  "CUSTOM+UP"
+#define STAR_LEVEL_DOWN_NAME "CUSTOM+DOWN"
+#define STAR_LEVEL_REPEAT_NAME "CUSTOM+RIGHT"
+
 #elif CONFIG_KEYPAD == CREATIVE_ZENXFI3_PAD
 
 #define STAR_QUIT           BUTTON_POWER
@@ -554,6 +571,22 @@
 #define STAR_TOGGLE_CONTROL_NAME "Play"
 #define STAR_QUIT_NAME           "Back"
 
+#elif CONFIG_KEYPAD == IRIVER_E150_PAD
+#define STAR_QUIT                BUTTON_POWER
+#define STAR_LEFT                BUTTON_LEFT
+#define STAR_RIGHT               BUTTON_RIGHT
+#define STAR_UP                  BUTTON_UP
+#define STAR_DOWN                BUTTON_DOWN
+#define STAR_TOGGLE_CONTROL      BUTTON_SELECT
+#define STAR_LEVEL_UP            (BUTTON_VOLUP|BUTTON_UP)
+#define STAR_LEVEL_DOWN          (BUTTON_VOLUP|BUTTON_DOWN)
+#define STAR_LEVEL_REPEAT        (BUTTON_VOLUP|BUTTON_SELECT)
+#define STAR_LEVEL_UP_NAME       "Vol+ + Up"
+#define STAR_LEVEL_DOWN_NAME     "Vol+ + Down"
+#define STAR_LEVEL_REPEAT_NAME   "Vol+ + Select"
+#define STAR_TOGGLE_CONTROL_NAME "Select"
+#define STAR_QUIT_NAME           "Power"
+
 #elif CONFIG_KEYPAD == XDUOO_X3_PAD
 #define STAR_QUIT           BUTTON_POWER
 #define STAR_LEFT           BUTTON_PREV
@@ -571,22 +604,6 @@
 #define STAR_LEVEL_REPEAT_NAME "PLAY + OPTION"
 
 #elif CONFIG_KEYPAD == XDUOO_X3II_PAD || CONFIG_KEYPAD == XDUOO_X20_PAD
-#define STAR_QUIT           BUTTON_POWER
-#define STAR_LEFT           BUTTON_PREV
-#define STAR_RIGHT          BUTTON_NEXT
-#define STAR_UP             BUTTON_HOME
-#define STAR_DOWN           BUTTON_OPTION
-#define STAR_TOGGLE_CONTROL BUTTON_PLAY
-#define STAR_LEVEL_UP      (BUTTON_PLAY | BUTTON_NEXT)
-#define STAR_LEVEL_DOWN    (BUTTON_PLAY | BUTTON_PREV)
-#define STAR_LEVEL_REPEAT  (BUTTON_PLAY | BUTTON_OPTION)
-#define STAR_TOGGLE_CONTROL_NAME "PLAY"
-#define STAR_QUIT_NAME      "POWER"
-#define STAR_LEVEL_UP_NAME  "PLAY + NEXT"
-#define STAR_LEVEL_DOWN_NAME "PLAY + PREV"
-#define STAR_LEVEL_REPEAT_NAME "PLAY + OPTION"
-
-#elif CONFIG_KEYPAD == FIIO_M3K_LINUX_PAD
 #define STAR_QUIT           BUTTON_POWER
 #define STAR_LEFT           BUTTON_PREV
 #define STAR_RIGHT          BUTTON_NEXT
@@ -720,6 +737,23 @@
 #define STAR_LEVEL_UP_NAME  "Start"
 #define STAR_LEVEL_DOWN_NAME "Select"
 #define STAR_LEVEL_REPEAT_NAME "X"
+
+#elif CONFIG_KEYPAD == PSP_PAD
+
+#define STAR_QUIT           BUTTON_BACK
+#define STAR_LEFT           BUTTON_LEFT
+#define STAR_RIGHT          BUTTON_RIGHT
+#define STAR_UP             BUTTON_UP
+#define STAR_DOWN           BUTTON_DOWN
+#define STAR_TOGGLE_CONTROL BUTTON_SELECT
+#define STAR_LEVEL_UP       BUTTON_MENU
+#define STAR_LEVEL_DOWN     BUTTON_POWER
+#define STAR_LEVEL_REPEAT   BUTTON_USER
+#define STAR_TOGGLE_CONTROL_NAME "Select"
+#define STAR_QUIT_NAME      "Cross"
+#define STAR_LEVEL_UP_NAME  "Triangle"
+#define STAR_LEVEL_DOWN_NAME "Start"
+#define STAR_LEVEL_REPEAT_NAME "Square"
 
 #else
 #error No keymap defined!

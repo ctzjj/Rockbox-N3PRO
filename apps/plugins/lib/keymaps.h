@@ -55,11 +55,12 @@
     (CONFIG_KEYPAD == IAUDIO_X5M5_PAD)      || \
     (CONFIG_KEYPAD == CREATIVE_ZEN_PAD)     || \
     (CONFIG_KEYPAD == SONY_NWZ_PAD)         || \
+    (CONFIG_KEYPAD == CREATIVEZVM_PAD)      || \
     (CONFIG_KEYPAD == SAMSUNG_YPR0_PAD)     || \
     (CONFIG_KEYPAD == IRIVER_H300_PAD)      || \
     (CONFIG_KEYPAD == HM801_PAD)            || \
     (CONFIG_KEYPAD == HM60X_PAD)            || \
-    (CONFIG_KEYPAD == AGPTEK_ROCKER_PAD)
+    (CONFIG_KEYPAD == AGPTEK_ROCKER_PAD) || (CONFIG_KEYPAD == IRIVER_E150_PAD)
 #define BTN_UP         BUTTON_UP
 #define BTN_DOWN       BUTTON_DOWN
 #define BTN_LEFT       BUTTON_LEFT
@@ -82,7 +83,7 @@
 #define BTN_UP_RIGHT   BUTTON_TOPRIGHT
 #endif
 
-#if (CONFIG_KEYPAD == AGPTEK_ROCKER_PAD)
+#if (CONFIG_KEYPAD == AGPTEK_ROCKER_PAD) || (CONFIG_KEYPAD == IRIVER_E150_PAD)
 #define BTN_FIRE       BUTTON_SELECT
 #define BTN_PAUSE      BUTTON_POWER
 #endif
@@ -125,6 +126,10 @@
 #elif (CONFIG_KEYPAD == CREATIVE_ZEN_PAD)
 #define BTN_FIRE       BUTTON_SELECT
 #define BTN_PAUSE      BUTTON_BACK
+
+#elif (CONFIG_KEYPAD == CREATIVEZVM_PAD)
+#define BTN_FIRE       BUTTON_PLAY
+#define BTN_PAUSE      BUTTON_MENU
 
 #elif (CONFIG_KEYPAD == SAMSUNG_YPR0_PAD)
 #define BTN_FIRE       BUTTON_USER
@@ -217,14 +222,6 @@
 #define BTN_FIRE         BUTTON_PLAY
 #define BTN_PAUSE        BUTTON_POWER
 
-#elif (CONFIG_KEYPAD == FIIO_M3K_LINUX_PAD)
-#define BTN_UP           BUTTON_VOL_UP
-#define BTN_DOWN         BUTTON_VOL_DOWN
-#define BTN_LEFT         BUTTON_PREV
-#define BTN_RIGHT        BUTTON_NEXT
-#define BTN_FIRE         BUTTON_PLAY
-#define BTN_PAUSE        BUTTON_POWER
-
 #elif (CONFIG_KEYPAD == EROSQ_PAD)
 #define BTN_UP           BUTTON_PREV
 #define BTN_DOWN         BUTTON_NEXT
@@ -289,6 +286,14 @@
 #define BTN_RIGHT       BUTTON_RIGHT
 #define BTN_FIRE        BUTTON_A
 #define BTN_PAUSE       BUTTON_POWER
+
+#elif CONFIG_KEYPAD == PSP_PAD
+#define BTN_UP          BUTTON_UP
+#define BTN_DOWN        BUTTON_DOWN
+#define BTN_LEFT        BUTTON_LEFT
+#define BTN_RIGHT       BUTTON_RIGHT
+#define BTN_FIRE        BUTTON_USER
+#define BTN_PAUSE       BUTTON_MENU
 
 #else
 #error Unsupported keypad

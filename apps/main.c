@@ -106,7 +106,7 @@
 #if CONFIG_TUNER
 #include "radio.h"
 #endif
-#if (CONFIG_STORAGE & STORAGE_MMC)
+#if CONFIG_STORAGE_HAS(MMC)
 #include "ata_mmc.h"
 #endif
 
@@ -406,7 +406,10 @@ static void init(void)
     system_init();
     core_allocator_init();
     kernel_init();
-#ifdef APPLICATION
+#ifdef HOSTED_USES_STORAGEAPI
+    filesystem_init(); /* Rockbox's own file stack, as on native targets */
+#endif
+#if defined(APPLICATION) && !defined(HOSTED_USES_STORAGEAPI)
     paths_init();
 #endif
     enable_irq();
@@ -439,6 +442,8 @@ static void init(void)
 #if CONFIG_TUNER
     radio_init();
 #endif
+    prng_init();
+
     /* Keep the order of this 3 (viewportmanager handles statusbars)
      * Must be done before any code uses the multi-screen API */
     gui_syncstatusbar_init(&statusbars);
@@ -447,6 +452,10 @@ static void init(void)
     viewportmanager_init();
 
     storage_init();
+#ifdef HOSTED_USES_STORAGEAPI
+    if (disk_mount_all() <= 0)
+        panicf("No usable FAT16/FAT32 partition found");
+#endif
     pcm_init();
     dsp_init();
     settings_reset();
@@ -464,7 +473,6 @@ static void init(void)
     filetype_init();
     playlist_init();
     shortcuts_init();
-
     audio_init();
     talk_announce_voice_invalid(); /* notify user w/ voice prompt if voice file invalid */
     settings_apply_skins();
@@ -573,6 +581,7 @@ static void init(void)
 #if CONFIG_TUNER
     radio_init();
 #endif
+    prng_init();  /* After RTC */
 
 #ifdef HAVE_HARDWARE_CLICK
     piezo_init();
@@ -599,12 +608,14 @@ static void init(void)
     if(rc)
     {
         lcd_clear_display();
-        lcd_putsf(0, 1, "ATA error: %d", rc);
+        lcd_putsf(0, 1, "Disk error: %d", rc);
         lcd_puts(0, 3, "Press button to debug");
         lcd_update();
         while(!(button_get(true) & BUTTON_REL)); /* DO NOT CHANGE TO ACTION SYSTEM */
+#ifdef HAVE_DBG_PORTS
         dbg_ports();
-        panicf("ata: %d", rc);
+#endif
+        panicf("disk: %d", rc);
     }
 
 #if defined(NEED_ATA_POWER_BATT_MEASURE) && \
@@ -628,7 +639,7 @@ static void init(void)
 #endif
         /* enter USB mode early, before trying to mount */
         if (button_get_w_tmo(HZ/10) == SYS_USB_CONNECTED)
-#if (CONFIG_STORAGE & STORAGE_MMC)
+#if CONFIG_STORAGE_HAS(MMC)
             if (!mmc_touched() ||
                 (mmc_remove_request() == SYS_HOTSWAP_EXTRACTED))
 #endif
@@ -657,7 +668,7 @@ static void init(void)
 #ifndef USB_NONE
             lcd_puts(0, line++, "Insert USB cable");
             lcd_puts(0, line++, "and fix it.");
-#elif !defined(DEBUG) && !(CONFIG_STORAGE & STORAGE_RAMDISK)
+#elif !defined(DEBUG) && !CONFIG_STORAGE_HAS(RAMDISK)
             lcd_puts(0, line++, "Rebooting in 5s");
 #endif
             lcd_puts(0, line++, rbversion);
@@ -691,11 +702,11 @@ static void init(void)
             usb_start_monitoring();
             while(button_get(true) != SYS_USB_CONNECTED) {};
             gui_usb_screen_run(true, button_get_data());
-#elif !defined(DEBUG) && !(CONFIG_STORAGE & STORAGE_RAMDISK)
+#elif !defined(DEBUG) && !CONFIG_STORAGE_HAS(RAMDISK)
             sleep(HZ*5);
 #endif
 
-#if !defined(DEBUG) && !(CONFIG_STORAGE & STORAGE_RAMDISK)
+#if !defined(DEBUG) && !CONFIG_STORAGE_HAS(RAMDISK)
             system_reboot();
 #else
             rc = disk_mount_all();

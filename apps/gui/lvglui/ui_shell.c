@@ -2056,9 +2056,20 @@ bool shell_toast_is_sticky(void)
  * lingered (the main menu, the settings screens). */
 bool shell_modal_up(void)
 {
-    uint32_t n = lv_obj_get_child_cnt(lv_layer_top());
+    lv_obj_t *top = lv_layer_top();
+    uint32_t n = lv_obj_get_child_cnt(top);
 
-    return n > (g_splash ? 1u : 0u);
+    for (uint32_t i = 0; i < n; i++)
+    {
+        lv_obj_t *c = lv_obj_get_child(top, (int32_t)i);
+
+        /* the keyboard and the yes/no dialog are built once and only hidden
+         * when they close (deleting widgets under a finger is not safe in
+         * LVGL): hidden, they take no input and must not block the strip */
+        if (c != g_splash && !lv_obj_has_flag(c, LV_OBJ_FLAG_HIDDEN))
+            return true;
+    }
+    return false;
 }
 
 void shell_toast(int ticks, const char *msg, const char *icon)

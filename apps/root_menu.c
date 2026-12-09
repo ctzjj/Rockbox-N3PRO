@@ -270,6 +270,11 @@ static int browser(void* param)
             }
             if (!tagcache_is_usable())
                 return GO_TO_PREVIOUS;
+            if (tagtree_reload_if_pending(tc))
+            {
+                last_db_dirlevel = 0;
+                last_db_selection = 0;
+            }
             if (!tagtree_ready())
             {
                 splashf(HZ*3, "%s\n%s", str(LANG_FILE_NOT_FOUND),
@@ -607,6 +612,19 @@ MENUITEM_RETURNVALUE(playlists, ID2P(LANG_PLAYLISTS), GO_TO_PLAYLISTS_SCREEN,
                      NULL, Icon_Playlist);
 MENUITEM_RETURNVALUE(system_menu_, ID2P(LANG_SYSTEM), GO_TO_SYSTEM_SCREEN,
                      NULL, Icon_System_menu);
+#if defined(CREATIVE_ZVx) && !defined(SIMULATOR)
+/* clean shutdown ending in the PIC reset pulse (0x35), see
+ * power-creativezvm.c: a plain restart into the boot process. */
+static int zvm_reboot(void)
+{
+    extern bool zvm_reboot_requested;
+    zvm_reboot_requested = true;
+    sys_poweroff();
+    return 0;
+}
+MENUITEM_FUNCTION(reboot_item, 0, "Reboot",
+                  zvm_reboot, NULL, Icon_System_menu);
+#endif
 
 struct menu_item_ex root_menu_;
 static struct menu_callback_with_desc root_menu_desc = {
@@ -637,6 +655,9 @@ static struct menu_table menu_table[] = {
     { "plugins", &rocks_browser },
     { "system_menu", &system_menu_ },
     { "shortcuts", &shortcut_menu },
+#if defined(CREATIVE_ZVx) && !defined(SIMULATOR)
+    { "reboot", &reboot_item },
+#endif
 };
 #define MAX_MENU_ITEMS (sizeof(menu_table) / sizeof(struct menu_table))
 static struct menu_item_ex *root_menu__[MAX_MENU_ITEMS];

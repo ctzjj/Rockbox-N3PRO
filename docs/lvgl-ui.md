@@ -299,6 +299,12 @@ other lines.
   stand back.
 - **An LVGL 8 slider only takes a press on its knob**: give the knob pads
   and an `lv_obj_set_ext_click_area()` ring, or it is unusable.
+- **Overlays that are built once are hidden, not deleted.** The keyboard
+  (`shell_kbd_input()`) and the yes/no dialog stay on `lv_layer_top()` and
+  are only hidden when they close (deleting widgets under a finger is a
+  use-after-free in LVGL). Anything that asks "is a modal up" must skip
+  HIDDEN children: `shell_modal_up()` does, and that is what keeps the
+  control centre pull-down alive after a Cancel.
 
 ---
 

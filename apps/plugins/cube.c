@@ -162,6 +162,16 @@
 #elif CONFIG_KEYPAD == COWON_D2_PAD
 #define CUBE_QUIT          BUTTON_POWER
 
+#elif CONFIG_KEYPAD == CREATIVEZVM_PAD
+#define CUBE_QUIT          BUTTON_BACK
+#define CUBE_NEXT          BUTTON_RIGHT
+#define CUBE_PREV          BUTTON_LEFT
+#define CUBE_INC           BUTTON_UP
+#define CUBE_DEC           BUTTON_DOWN
+#define CUBE_MODE          BUTTON_MENU
+#define CUBE_PAUSE         BUTTON_PLAY
+#define CUBE_HIGHSPEED     BUTTON_SELECT
+
 #elif CONFIG_KEYPAD == CREATIVE_ZENXFI3_PAD
 #define CUBE_QUIT          BUTTON_POWER
 #define CUBE_NEXT          BUTTON_UP
@@ -311,7 +321,8 @@
 #define CUBE_HIGHSPEED   (BUTTON_POWER|BUTTON_DOWN)
 
 #elif (CONFIG_KEYPAD == CREATIVE_ZEN_PAD)
-#define CUBE_QUIT        BUTTON_BACK
+#define CUBE_QUIT        BUTTON_POWER
+#define CUBE_QUIT2       BUTTON_BACK
 #define CUBE_NEXT        BUTTON_RIGHT
 #define CUBE_PREV        BUTTON_LEFT
 #define CUBE_INC         BUTTON_UP
@@ -331,7 +342,7 @@
 #elif CONFIG_KEYPAD == CREATIVE_ZENXFI2_PAD
 #define CUBE_QUIT       BUTTON_POWER
 
-#elif (CONFIG_KEYPAD == AGPTEK_ROCKER_PAD)
+#elif (CONFIG_KEYPAD == AGPTEK_ROCKER_PAD) || (CONFIG_KEYPAD == IRIVER_E150_PAD)
 #define CUBE_QUIT          (BUTTON_POWER|BUTTON_REL)
 #define CUBE_NEXT          BUTTON_RIGHT
 #define CUBE_PREV          BUTTON_LEFT
@@ -342,16 +353,6 @@
 #define CUBE_PAUSE         (BUTTON_LEFT | BUTTON_REPEAT)
 
 #elif (CONFIG_KEYPAD == XDUOO_X3_PAD) || (CONFIG_KEYPAD == XDUOO_X3II_PAD) || (CONFIG_KEYPAD == XDUOO_X20_PAD)
-#define CUBE_QUIT          BUTTON_POWER
-#define CUBE_NEXT          BUTTON_NEXT
-#define CUBE_PREV          BUTTON_PREV
-#define CUBE_INC           BUTTON_VOL_UP
-#define CUBE_DEC           BUTTON_VOL_DOWN
-#define CUBE_MODE          BUTTON_OPTION
-#define CUBE_PAUSE         BUTTON_HOME
-#define CUBE_HIGHSPEED     BUTTON_PLAY
-
-#elif (CONFIG_KEYPAD == FIIO_M3K_LINUX_PAD)
 #define CUBE_QUIT          BUTTON_POWER
 #define CUBE_NEXT          BUTTON_NEXT
 #define CUBE_PREV          BUTTON_PREV
@@ -433,6 +434,16 @@
 #define CUBE_MODE          BUTTON_SELECT
 #define CUBE_PAUSE         BUTTON_START
 #define CUBE_HIGHSPEED     BUTTON_A
+
+#elif (CONFIG_KEYPAD == PSP_PAD)
+#define CUBE_QUIT          BUTTON_BACK
+#define CUBE_NEXT          BUTTON_RIGHT
+#define CUBE_PREV          BUTTON_LEFT
+#define CUBE_INC           BUTTON_UP
+#define CUBE_DEC           BUTTON_DOWN
+#define CUBE_MODE          BUTTON_MENU
+#define CUBE_PAUSE         BUTTON_USER
+#define CUBE_HIGHSPEED     BUTTON_SELECT
 
 #else
 #error No keymap defined!
@@ -938,6 +949,10 @@ enum plugin_status plugin_start(const void* parameter)
 #ifdef CUBE_QUIT_PRE
                 if (lastbutton != CUBE_QUIT_PRE)
                     break;
+#endif
+#ifdef CUBE_QUIT2
+            /* Fallthrough */
+            case CUBE_QUIT2:
 #endif
                 quit = true;
                 break;

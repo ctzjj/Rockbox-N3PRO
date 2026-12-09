@@ -69,7 +69,7 @@ struct battery_tables_t {
 #define BATTERY_OFF_TXT "MENU"
 
 #elif CONFIG_KEYPAD == IAUDIO_X5M5_PAD || \
-      CONFIG_KEYPAD == AGPTEK_ROCKER_PAD
+      (CONFIG_KEYPAD == AGPTEK_ROCKER_PAD) || (CONFIG_KEYPAD == IRIVER_E150_PAD)
 
 #define BATTERY_ON  BUTTON_SELECT
 #define BATTERY_OFF BUTTON_POWER
@@ -99,7 +99,7 @@ struct battery_tables_t {
        CONFIG_KEYPAD == IHIFI_800_PAD || \
        CONFIG_KEYPAD == XDUOO_X3II_PAD || \
        CONFIG_KEYPAD == XDUOO_X20_PAD || \
-       CONFIG_KEYPAD == FIIO_M3K_LINUX_PAD || \
+       CONFIG_KEYPAD == FIIO_M3K_PAD || \
        CONFIG_KEYPAD == EROSQ_PAD)
 
 #define BATTERY_ON  BUTTON_PLAY
@@ -148,6 +148,12 @@ struct battery_tables_t {
 
 #define BATTERY_OFF BUTTON_POWER
 #define BATTERY_OFF_TXT "POWER"
+
+#elif CONFIG_KEYPAD == CREATIVEZVM_PAD
+#define BATTERY_ON BUTTON_PLAY
+#define BATTERY_ON_TXT  "PLAY - start"
+#define BATTERY_OFF BUTTON_BACK
+#define BATTERY_OFF_TXT "BACK"
 
 #elif CONFIG_KEYPAD == PHILIPS_HDD1630_PAD
 
@@ -269,6 +275,12 @@ struct battery_tables_t {
 #define BATTERY_OFF     BUTTON_SELECT
 #define BATTERY_ON_TXT  "Start"
 #define BATTERY_OFF_TXT "Select"
+
+#elif CONFIG_KEYPAD == PSP_PAD
+#define BATTERY_ON      BUTTON_SELECT
+#define BATTERY_OFF     BUTTON_BACK
+#define BATTERY_ON_TXT  "Cross - start"
+#define BATTERY_OFF_TXT "Circle"
 
 #else
 #error "No keymap defined!"

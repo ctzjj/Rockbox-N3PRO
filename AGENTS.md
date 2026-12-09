@@ -5,8 +5,8 @@ checkout needs in order to build for the **Cayin N3Pro** DAP (HiByOS / Ingenic
 X1000, Linux 3.10.14), plus a `n3pro_port.patch` that applies them to a pristine
 tree, and `n3pro_patcher.sh` which builds the flashable `.upt` image.
 
-Base commit the patch was generated against: **`98a55f623b`** (Rockbox master,
-2026-09-17).  See "Applying to a newer master" below.
+Base commit the patch was generated against: **`82361230bd`** (Rockbox master,
+2026-12-06; `lvgl-ui` merged it on 2026-12-08, commit `38a9b8b41c`).  See "Applying to a newer master" below.
 
 ---
 
@@ -44,7 +44,7 @@ the rockbox-tree branches in the table below.  Branch mapping:
 |----------------------------------------------------|-----------------|
 | `port-newbase` = upstream base + the port commit   | `n3pro-rockbox` |
 | `n3pro-newbase` = `port-newbase` + feature work    | `n3pro-custom`  |
-| `lvgl-ui` = `n3pro-newbase` + the LVGL UI          | `main`          |
+| `lvgl-ui` = `n3pro-newbase` + LVGL UI + upstream `82361230bd` | `main`          |
 
 Landing changes on a line (same procedure for both branches):
 
@@ -644,16 +644,43 @@ of LVGL's lists, look for a neighbour write before blaming LVGL.
 
 ```sh
 git clone git://git.rockbox.org/rockbox && cd rockbox
-git checkout 98a55f623b          # patch base (safest)
+git checkout 82361230bd          # patch base (safest)
 git apply /path/to/n3pro_port.patch
 # on a much newer tree: git apply --3way … , or --reject and fix the .rej
 ```
 
-The most likely conflict points are `apps/lang/english.lang` (four entries are
-inserted mid-file), `tools/configure`, `tools/builds.pm`,
-`firmware/export/config.h`, the `SOURCES` files, `apps/settings_list.c`,
-`apps/menus/sound_menu.c` and the 45 plugin keymaps (one `#elif` each).
-Bump `MODEL_NUMBER` / menu id / `CAYIN_N3PRO_PAD` if upstream has taken them.
+Last merged upstream: master `82361230bd` (2026-12-06, 849 commits past the
+old base `98a55f623b`), rockbox commit `38a9b8b41c` on `lvgl-ui` (2026-12-08).
+The rollback point is the tag `pre-merge-upstream-20261208` (= `a1d558b8df`,
+released as v3.0.2).
+
+What that merge actually conflicted on (38 files, 36 hunks) and how it was
+resolved - expect the same list next time:
+
+- the 16 `apps/lang/*.lang`: both sides append phrases at the end. Keep
+  upstream's block, then the port's. Git treats the closing `</voice></phrase>`
+  of the last phrase as a common tail, so upstream's last new phrase comes out
+  unclosed; count the tags afterwards (`genlang` dies with "Can't use an
+  undefined value as a HASH reference").
+- `firmware/export/config.h`: the port's keypad id was taken by a new target;
+  `CAYIN_N3PRO_PAD` is now 83 (PSP 81, iRiver E150 82).
+- `apps/plugin.h`: take upstream's `PLUGIN_API_VERSION`.
+- `tools/configure`, `tools/builds.pm`, `apps/SOURCES`: keep every target and
+  keymap arm. The port's menu number in `configure` is 305 (303 is PSP
+  upstream). `target_id` / `MODEL_NUMBER` 126 is shared with upstream's
+  `hibyr1native` and was left alone: it is part of the firmware checksum.
+- plugin keymaps and bitmap `SOURCES`: upstream added a `PSP_PAD` arm and
+  dropped `CAYIN_N3PRO_PAD` from the shared line - re-add it.
+- `apps/settings_list.c`, `apps/menus/eq_menu.c`, `apps/debug_menu.c`,
+  `firmware/target/mips/ingenic_x1000/debug-x1000.c`,
+  `apps/plugins/pictureflow/pictureflow.c`: keep both sides.
+- the classic-UI files the port deleted (`apps/playlist_viewer.c`,
+  `apps/gui/skin_engine/*`) stay deleted.
+- afterwards `make clean` once: upstream's `root.make` refuses a build dir that
+  still has `make.dep`. And `apps/dlna/dlna_jpeg_mem.c`, a second
+  instantiation of the core JPEG decoder, has to rename any new file-scope
+  symbol of `apps/recorder/jpeg_load.c` (`JPEG_DECODE_MIN_OVERHEAD` collided
+  at link time).
 
 ## Known gaps
 

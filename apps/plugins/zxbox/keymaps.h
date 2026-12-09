@@ -102,6 +102,14 @@
 #elif CONFIG_KEYPAD == COWON_D2_PAD
 #define ZX_MENU         (BUTTON_MENU|BUTTON_REL)
 
+#elif CONFIG_KEYPAD == CREATIVEZVM_PAD
+#define ZX_UP      BUTTON_UP
+#define ZX_DOWN    BUTTON_DOWN
+#define ZX_LEFT    BUTTON_LEFT
+#define ZX_RIGHT   BUTTON_RIGHT
+#define ZX_SELECT     BUTTON_SELECT
+#define ZX_MENU    BUTTON_MENU
+
 #elif CONFIG_KEYPAD == CREATIVE_ZENXFI3_PAD
 #define ZX_UP      BUTTON_UP
 #define ZX_DOWN    BUTTON_DOWN
@@ -226,7 +234,7 @@
 #elif CONFIG_KEYPAD == CREATIVE_ZENXFI2_PAD
 #define ZX_MENU         BUTTON_MENU
 
-#elif (CONFIG_KEYPAD == AGPTEK_ROCKER_PAD)
+#elif (CONFIG_KEYPAD == AGPTEK_ROCKER_PAD) || (CONFIG_KEYPAD == IRIVER_E150_PAD)
 #define ZX_MENU         BUTTON_POWER
 #define ZX_UP           BUTTON_UP
 #define ZX_DOWN         BUTTON_DOWN
@@ -243,14 +251,6 @@
 #define ZX_DOWN         BUTTON_OPTION
 
 #elif CONFIG_KEYPAD == XDUOO_X3II_PAD || CONFIG_KEYPAD == XDUOO_X20_PAD
-#define ZX_SELECT       BUTTON_PLAY
-#define ZX_MENU         BUTTON_POWER
-#define ZX_LEFT         BUTTON_PREV
-#define ZX_RIGHT        BUTTON_NEXT
-#define ZX_UP           BUTTON_HOME
-#define ZX_DOWN         BUTTON_OPTION
-
-#elif CONFIG_KEYPAD == FIIO_M3K_LINUX_PAD
 #define ZX_SELECT       BUTTON_PLAY
 #define ZX_MENU         BUTTON_POWER
 #define ZX_LEFT         BUTTON_PREV
@@ -318,6 +318,15 @@
 #define ZX_RIGHT        BUTTON_RIGHT
 #define ZX_SELECT       BUTTON_A
 #define ZX_MENU         BUTTON_POWER
+
+#elif CONFIG_KEYPAD == PSP_PAD
+
+#define ZX_UP           BUTTON_UP
+#define ZX_DOWN         BUTTON_DOWN
+#define ZX_LEFT         BUTTON_LEFT
+#define ZX_RIGHT        BUTTON_RIGHT
+#define ZX_SELECT       BUTTON_SELECT
+#define ZX_MENU         BUTTON_MENU
 
 #else
 #error Keymap not defined!
